@@ -13,6 +13,50 @@ export type Database = {
   };
   public: {
     Tables: {
+      personal_records: {
+        Row: {
+          achieved_on: string;
+          best_reps: number;
+          best_weight: number;
+          created_at: string;
+          exercise: string;
+          id: string;
+          set_id: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          achieved_on: string;
+          best_reps: number;
+          best_weight: number;
+          created_at?: string;
+          exercise: string;
+          id?: string;
+          set_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          achieved_on?: string;
+          best_reps?: number;
+          best_weight?: number;
+          created_at?: string;
+          exercise?: string;
+          id?: string;
+          set_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "personal_records_set_id_fkey";
+            columns: ["set_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_sets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: { unit: string; updated_at: string; user_id: string };
         Insert: { unit?: string; updated_at?: string; user_id?: string };
@@ -27,6 +71,7 @@ export type Database = {
           exercise_position: number;
           id: string;
           reps: number;
+          rpe: number | null;
           set_number: number;
           updated_at: string;
           user_id: string;
@@ -43,6 +88,7 @@ export type Database = {
           exercise_position?: number;
           id?: string;
           reps: number;
+          rpe?: number | null;
           set_number: number;
           updated_at?: string;
           user_id?: string;
@@ -59,6 +105,7 @@ export type Database = {
           exercise_position?: number;
           id?: string;
           reps?: number;
+          rpe?: number | null;
           set_number?: number;
           updated_at?: string;
           user_id?: string;
@@ -72,7 +119,12 @@ export type Database = {
       };
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      refresh_personal_record: {
+        Args: { p_user: string; p_exercise: string };
+        Returns: undefined;
+      };
+    };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };

@@ -13,7 +13,7 @@ order by lower(exercise), weight desc, reps desc;
 
 -- Answer (run 2026-12-13, week of Mon 7 Dec):
 --   exercise     | heaviest_weight | reps | workout_date
---   Barbell row  |          115.00 |   10 | 2026-12-09
+--   Barbell row  |          115.00 |   12 | 2026-12-09
 --   Bench press  |          145.00 |    6 | 2026-12-09
 
 -- Q2. How much did I lift in total (weight x reps) each day this week?
@@ -27,6 +27,16 @@ order by workout_date;
 
 -- Answer (run 2026-12-13):
 --   workout_date | day | sets | total_reps | total_volume
---   2026-12-09   | Wed |    3 |         24 |      3100.00
--- Wednesday's upper-body session: 3 sets, 24 reps, 3,100 lb moved
--- (135x8 + 145x6 + 115x10 = 1,080 + 870 + 1,150).
+--   2026-12-09   | Wed |    3 |         26 |      3330.00
+-- Wednesday's upper-body session: 3 sets, 26 reps, 3,330 lb moved
+-- (135x8 + 145x6 + 115x12 = 1,080 + 870 + 1,380).
+-- (Before the Barbell row set was corrected from 10 to 12 reps it was 24 reps, 3,100 lb.)
+
+-- Bonus: my personal records, read from the second table, with how hard that set felt.
+select pr.exercise, pr.best_weight, pr.best_reps, pr.achieved_on, s.rpe
+from public.personal_records pr
+left join public.workout_sets s on s.id = pr.set_id
+order by pr.exercise;
+--   exercise    | best_weight | best_reps | achieved_on | rpe
+--   Barbell row |      115.00 |        12 | 2026-12-09  |   8
+--   Bench press |      145.00 |         6 | 2026-12-09  |   9

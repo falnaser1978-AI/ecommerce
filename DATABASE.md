@@ -1,8 +1,11 @@
 # RepForge database
 
-RepForge keeps its data in Supabase (Postgres). The main thing it remembers is **one set at
-the gym**: one row in `public.workout_sets` per set you log. Rows that share a `workout_id`
-make up one workout.
+RepForge keeps its data in Supabase (Postgres) in two tables:
+
+- **`workout_sets`**: the main thing it remembers, **one set at the gym**. One row per set
+  you log; rows that share a `workout_id` make up one workout.
+- **`personal_records`**: your **best set on each exercise**. The database keeps it up to
+  date by itself.
 
 ## The table: `workout_sets`
 
@@ -15,27 +18,75 @@ make up one workout.
 | `workout_id` | uuid | Groups sets into one workout |
 | `workout_date` | date | The day you trained, **filter by this** |
 | `workout_name` | text | e.g. "Upper body" |
-| `workout_notes` | text | How it felt |
+| `workout_notes` | text | Free-text notes on the workout |
 | `exercise` | text | e.g. "Bench press", **filter by this** |
 | `exercise_position` | integer | Order of the exercise inside the workout |
 | `set_number` | integer | 1, 2, 3… within the exercise |
 | `reps` | integer | Reps done (0 or more) |
 | `weight` | numeric | Weight lifted (0 or more), in the account's unit |
 | `done` | boolean | Ticked off or not |
+| `rpe` | integer, 1–10, optional | **How it felt**: rate of perceived exertion, 1 = easy, 10 = nothing left |
 
 Indexes on `(user_id, workout_date)` and `(user_id, lower(exercise))` keep filtering by
 date and exercise fast. A second small table, `profiles`, stores each user's unit (kg or lb).
 
-**Security:** row-level security is on. Signed-in users can only read, add, change or delete
+## The second table: `personal_records`
+
+| Column | Type | What it holds |
+|---|---|---|
+| `id` | uuid | This record's own id |
+| `created_at` / `updated_at` | timestamptz | When the record was first made / last beaten |
+| `user_id` | uuid | Whose record it is |
+| `exercise` | text | One record per exercise (case doesn't matter: "Squat" = "squat") |
+| `best_weight` | numeric | Heaviest weight lifted |
+| `best_reps` | integer | Reps at that weight |
+| `achieved_on` | date | The day you set it |
+| `set_id` | uuid → `workout_sets.id` | The exact set that holds the record |
+
+### How the two tables connect
+
+```
+workout_sets (many)                          personal_records (one per exercise)
+┌─────────────────────────────┐              ┌────────────────────────────┐
+│ id  ◄───────────────────────┼──────────────┤ set_id                     │
+│ user_id + exercise ─────────┼─────────────►│ user_id + exercise (unique)│
+│ weight, reps, workout_date  │   copied to  │ best_weight, best_reps,    │
+└─────────────────────────────┘              │ achieved_on                │
+                                             └────────────────────────────┘
+```
+
+- **By exercise:** every set of "Bench press" belongs to your one "Bench press" record. That's
+  a *one-to-many* link: one record, many sets.
+- **By `set_id`:** a foreign key pointing at the single set row that holds the record, so you
+  can `join` back to see the date, workout and RPE of that set. If that set is deleted,
+  `set_id` is cleared rather than the record vanishing, and the record is recalculated.
+- **Kept in step automatically:** a trigger on `workout_sets` runs after every insert, change
+  or delete and recalculates the record for that exercise (heaviest weight; ties go to more
+  reps). The app doesn't have to do anything.
+
+**Security:** row-level security is on for both tables. Signed-in users can only read, add, change or delete
 their own rows; signed-out visitors can't read anything.
 
 ## The 3 rows: this week (Wed 9 Dec 2026, "Upper body", in lb)
 
-| exercise | set | reps | weight | done |
-|---|---|---|---|---|
-| Bench press | 1 | 8 | 135 | ✅ |
-| Bench press | 2 | 6 | 145 | ✅ |
-| Barbell row | 1 | 10 | 115 | ✅ |
+| exercise | set | reps | weight | done | RPE |
+|---|---|---|---|---|---|
+| Bench press | 1 | 8 | 135 | ✅ | 7 |
+| Bench press | 2 | 6 | 145 | ✅ | 9 |
+| Barbell row | 1 | **12** | 115 | ✅ | 8 |
+
+**Changed a row:** the Barbell row set was first logged as 10 reps and corrected to 12:
+```sql
+update public.workout_sets set reps = 12
+where workout_name = 'Upper body' and exercise = 'Barbell row' and set_number = 1;
+```
+In the Table Editor that row now shows `reps` 12 and a newer `updated_at`, while `created_at`
+still says 9 Dec. The Barbell row personal record changed to 115 × 12 on its own.
+
+**Added a column:** `rpe` (how it felt) didn't exist at first:
+```sql
+alter table public.workout_sets add column rpe smallint check (rpe between 1 and 10);
+```
 
 ## The SQL, in simple words
 
@@ -60,6 +111,8 @@ their own rows; signed-out visitors can't read anything.
   ```
   The app does the same thing (as an *upsert*) every time you save.
 - **SELECT**: asks a question and reads rows back. The two questions below are SELECTs.
+- **UPDATE**: changes values in rows that already exist (the Barbell row fix above).
+- **ALTER TABLE**: changes the table's shape, e.g. adding the `rpe` column.
 
 ## Two questions I ask my data
 
@@ -69,19 +122,25 @@ The full queries are in [`supabase/questions.sql`](supabase/questions.sql).
 
 | exercise | heaviest | reps | day |
 |---|---|---|---|
-| Barbell row | 115 | 10 | Wed 9 Dec |
+| Barbell row | 115 | 12 | Wed 9 Dec |
 | Bench press | 145 | 6 | Wed 9 Dec |
 
 **2. How much did I lift in total each day this week?** (weight × reps)
 
 | day | sets | reps | total volume |
 |---|---|---|---|
-| Wed 9 Dec | 3 | 24 | 3,100 lb |
+| Wed 9 Dec | 3 | 26 | 3,330 lb |
 
-Check it by hand from the 3 rows: 135×8 + 145×6 + 115×10 = 1,080 + 870 + 1,150 = **3,100**.
+Check it by hand from the 3 rows: 135×8 + 145×6 + 115×12 = 1,080 + 870 + 1,380 = **3,330**.
+(It was 3,100 before the Barbell row set was corrected from 10 to 12 reps.)
 
 ## Rebuilding it
 
 Run the files in `supabase/migrations/` in order (in the Supabase SQL editor, or with
-`supabase db push`). The first creates `profiles` and an older `workouts` table; the second
-replaces `workouts` with `workout_sets`.
+`supabase db push`):
+1. creates `profiles` and an older `workouts` table,
+2. replaces `workouts` with `workout_sets`,
+3. adds the `rpe` column and the `personal_records` table with its trigger.
+
+The app doesn't show RPE or personal records yet; they live in the database. Saving from
+the app leaves RPE values untouched.
