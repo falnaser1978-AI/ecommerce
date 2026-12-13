@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Gym Tracker",
+  title: "RepForge — Gym Tracker",
   description: "Log workouts, exercises, sets, reps and weight",
 };
 

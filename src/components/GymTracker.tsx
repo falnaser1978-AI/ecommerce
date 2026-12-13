@@ -14,6 +14,7 @@ import {
   Workout,
   workoutVolume,
 } from "@/lib/gym";
+import Logo from "./Logo";
 import WorkoutEditor from "./WorkoutEditor";
 
 export default function GymTracker() {
@@ -71,7 +72,7 @@ export default function GymTracker() {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `gym-tracker-${today()}.json`;
+    a.download = `repforge-${today()}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -94,10 +95,7 @@ export default function GymTracker() {
   return (
     <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Gym Tracker</h1>
-          <p className="text-sm text-zinc-500">Saved in this browser only.</p>
-        </div>
+        <Logo />
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex overflow-hidden rounded-md border border-zinc-300 text-sm dark:border-zinc-700">
             {(["kg", "lb"] as const).map((u) => (
