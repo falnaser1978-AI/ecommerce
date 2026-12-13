@@ -1,29 +1,31 @@
 -- Questions I actually ask my workout data.
 -- Tables: public.workout_sets (one row per set) and public.personal_records (best per exercise).
--- Run in the Supabase SQL editor. "This week" = Monday to today. Weights are in lb.
+-- Run in the Supabase SQL editor. "This week" = Monday to today.
+-- Weights are always stored in kg; each query also shows lb (x 2.20462).
 -- Remove the user_id filter line to run across every account; in the app, RLS limits rows
 -- to the signed-in user.
 
 -- Q1. What's my heaviest set of each exercise this week?
 select distinct on (lower(exercise))
-  exercise, weight as heaviest_weight, reps, workout_date
+  exercise, weight as heaviest_kg, round(weight * 2.20462) as heaviest_lb, reps, workout_date
 from public.workout_sets
 where user_id = (select id from auth.users where email = 'repforge-test@example.com')
   and workout_date >= date_trunc('week', current_date)::date
 order by lower(exercise), weight desc, reps desc;
 
 -- Answer (run 2026-12-13, week of Mon 7 Dec):
---   exercise       | heaviest_weight | reps | workout_date
---   Barbell row    |          115.00 |   10 | 2026-12-11
---   Bench press    |          150.00 |    4 | 2026-12-07
---   Deadlift       |          225.00 |    5 | 2026-12-11
---   Overhead press |           85.00 |    8 | 2026-12-07
---   Pull-up        |            0.00 |    8 | 2026-12-11   (bodyweight)
---   Squat          |          205.00 |    3 | 2026-12-09
+--   exercise       | heaviest_kg | heaviest_lb | reps | workout_date
+--   Barbell row    |      115.00 |         254 |   10 | 2026-12-11
+--   Bench press    |      150.00 |         331 |    4 | 2026-12-07
+--   Deadlift       |      225.00 |         496 |    5 | 2026-12-11
+--   Overhead press |       85.00 |         187 |    8 | 2026-12-07
+--   Pull-up        |        0.00 |           0 |    8 | 2026-12-11   (bodyweight)
+--   Squat          |      205.00 |         452 |    3 | 2026-12-09
 
 -- Q2. How much did I lift in total (weight x reps) each day this week?
 select workout_date, to_char(workout_date, 'Dy') as day,
-  count(*) as sets, sum(reps) as total_reps, sum(weight * reps) as total_volume
+  count(*) as sets, sum(reps) as total_reps,
+  sum(weight * reps) as volume_kg, round(sum(weight * reps) * 2.20462) as volume_lb
 from public.workout_sets
 where user_id = (select id from auth.users where email = 'repforge-test@example.com')
   and workout_date >= date_trunc('week', current_date)::date
@@ -31,11 +33,11 @@ group by workout_date
 order by workout_date;
 
 -- Answer (run 2026-12-13):
---   workout_date | day | sets | total_reps | total_volume
---   2026-12-07   | Mon |    4 |         26 |      3230.00
---   2026-12-09   | Wed |    3 |         13 |      2515.00
---   2026-12-11   | Fri |    3 |         23 |      2275.00
--- Push day on Monday was the biggest day. Week total: 8,020 lb.
+--   workout_date | day | sets | total_reps | volume_kg | volume_lb
+--   2026-12-07   | Mon |    4 |         26 |   3230.00 |      7121
+--   2026-12-09   | Wed |    3 |         13 |   2515.00 |      5545
+--   2026-12-11   | Fri |    3 |         23 |   2275.00 |      5016
+-- Push day on Monday was the biggest day. Week total: 8,020 kg (17,681 lb).
 
 -- Q3 (needs both tables). How close was each set to my personal record, and how hard did
 -- it feel? Joins each set to its record through workout_sets.record_id.
@@ -60,4 +62,5 @@ order by s.workout_date, s.exercise_position, s.set_number;
 --   2026-12-09 | Squat          |   3 | 205 x 3  |   9 | 205 x 3  | 100 | yes
 --   2026-12-11 | Deadlift       |   1 | 225 x 5  |   8 | 225 x 5  | 100 | yes
 --   2026-12-11 | Barbell row    |   1 | 115 x 10 |   7 | 115 x 10 | 100 | yes
+-- Weights above are kg; the percentage is the same in lb.
 -- Pattern: at 90% of my record a set feels like RPE 7; at 100% it's RPE 8-9.

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   allExerciseNames,
   daysAgo,
+  formatBoth,
   formatDate,
   newWorkout,
   parseData,
@@ -14,6 +15,7 @@ import {
   today,
   uid,
   Workout,
+  workoutsToKg,
   workoutVolume,
 } from "@/lib/gym";
 import { withUuids } from "@/lib/rows";
@@ -103,7 +105,10 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
   };
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    // Weights are stored in kg, so the file says kg whatever unit is chosen for display.
+    const blob = new Blob([JSON.stringify({ ...data, unit: "kg" }, null, 2)], {
+      type: "application/json",
+    });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `repforge-${today()}.json`;
@@ -122,9 +127,9 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
         `Replace all workouts in your account with the ${parsed.workouts.length} in this file?`,
       )
     ) {
-      update(() => ({
-        ...parsed,
-        workouts: parsed.workouts.map(withUuids),
+      update((d) => ({
+        ...d,
+        workouts: workoutsToKg(parsed.workouts, parsed.unit).map(withUuids),
       }));
       setSelectedId(null);
     }
@@ -139,10 +144,16 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
         <Logo />
         <div className="flex flex-wrap items-center gap-2">
           <SaveIndicator status={status} error={saveError} onRetry={retry} />
-          <div className="flex overflow-hidden rounded-md border border-zinc-300 text-sm dark:border-zinc-700">
+          <div
+            role="group"
+            aria-label="Show weights first in"
+            title="Your weights always show in both units. Pick which one comes first and which one you type in."
+            className="flex overflow-hidden rounded-md border border-zinc-300 text-sm dark:border-zinc-700"
+          >
             {(["kg", "lb"] as const).map((u) => (
               <button
                 key={u}
+                aria-pressed={data.unit === u}
                 onClick={() => update((d) => ({ ...d, unit: u }))}
                 className={`px-3 py-1.5 ${
                   data.unit === u
@@ -208,7 +219,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
       <div className="mb-6 grid grid-cols-3 gap-3">
         <Stat label="Workouts" value={totals.workouts.toString()} />
         <Stat label="Last 7 days" value={totals.thisWeek.toString()} />
-        <Stat label="Total volume" value={`${totals.volume.toLocaleString()} ${data.unit}`} />
+        <Stat label="Total volume" value={formatBoth(totals.volume, data.unit)} />
       </div>
 
       <div
@@ -275,7 +286,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
                       <div className="text-xs text-zinc-500">{formatDate(w.date)}</div>
                       <div className="mt-1 text-xs text-zinc-500">
                         {w.exercises.length} exercises · {setCount(w)} sets ·{" "}
-                        {workoutVolume(w).toLocaleString()} {data.unit}
+                        {formatBoth(workoutVolume(w), data.unit)}
                       </div>
                     </button>
                     <button

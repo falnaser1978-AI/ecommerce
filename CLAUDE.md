@@ -26,7 +26,10 @@ personal records.
     `form_video_path`, and a required `record_id` filled in by a trigger.
   - `personal_records`: best set per exercise, kept up to date by triggers on `workout_sets`.
     Every set points to its exercise's record.
-  - `profiles`: each user's unit (kg or lb).
+  - `profiles`: each user's chosen unit (kg or lb).
+  - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown
+    first and typed in; the app always shows both kg and lb. Convert at the edges
+    (`toKg`, `kgTo`, `formatBoth` in `src/lib/gym.ts`), never store lb.
   - Schema changes go in `supabase/migrations/`. See `DATABASE.md` for the tables and
     `supabase/questions.sql` for saved queries.
 - **Hosting:** Vercel. Pushes to `main` on GitHub (`falnaser1978-AI/ecommerce`) deploy to

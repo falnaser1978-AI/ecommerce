@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { GymData, parseData, STORAGE_KEY, Unit, Workout } from "@/lib/gym";
+import { GymData, parseData, STORAGE_KEY, Unit, Workout, workoutsToKg } from "@/lib/gym";
 import { rowsToWorkouts, SET_COLUMNS, withUuids, workoutToRows } from "@/lib/rows";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -52,9 +52,9 @@ export function useGymStore(userId: string) {
       setData({ version: 1, unit, workouts });
 
       const cloudIds = new Set(workouts.map((x) => x.id));
-      const local = parseData(localStorage.getItem(STORAGE_KEY)).workouts.filter(
-        (x) => !cloudIds.has(x.id),
-      );
+      // Browser-saved data used its own unit for weights; convert to kg (how weights are stored).
+      const saved = parseData(localStorage.getItem(STORAGE_KEY));
+      const local = workoutsToKg(saved.workouts, saved.unit).filter((x) => !cloudIds.has(x.id));
       setLocalWorkouts(local);
       setLoaded(true);
     });

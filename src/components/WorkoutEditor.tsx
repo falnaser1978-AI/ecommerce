@@ -4,10 +4,14 @@ import { useState } from "react";
 import {
   Exercise,
   exerciseVolume,
+  formatBoth,
+  formatOther,
   newExercise,
   newSet,
   previousBest,
+  toKg,
   Unit,
+  weightForInput,
   Workout,
   WorkoutSet,
   workoutVolume,
@@ -100,7 +104,7 @@ export default function WorkoutEditor({
           <span>
             {workout.exercises.length} exercises · total volume{" "}
             <strong className="text-zinc-900 dark:text-zinc-100">
-              {workoutVolume(workout).toLocaleString()} {unit}
+              {formatBoth(workoutVolume(workout), unit)}
             </strong>
           </span>
           <button
@@ -218,7 +222,7 @@ function ExerciseCard({
 
       <div className="px-4 py-2 text-xs text-zinc-500">
         {best
-          ? `Previous best: ${best.weight} ${unit} × ${best.reps}`
+          ? `Previous best: ${formatBoth(best.weight, unit)} × ${best.reps}`
           : "First time logging this exercise"}
       </div>
 
@@ -240,12 +244,17 @@ function ExerciseCard({
             >
               <td className="px-4 py-1 font-mono text-zinc-500">{i + 1}</td>
               <td className="px-2 py-1">
-                <NumberInput
-                  value={s.weight}
-                  step={2.5}
-                  onChange={(weight) => updateSet(s.id, { weight })}
-                  label={`Set ${i + 1} weight`}
-                />
+                <div className="flex items-center gap-2">
+                  <NumberInput
+                    value={weightForInput(s.weight, unit)}
+                    step={2.5}
+                    onChange={(typed) => updateSet(s.id, { weight: toKg(unit, typed) })}
+                    label={`Set ${i + 1} weight`}
+                  />
+                  <span className="whitespace-nowrap text-xs text-zinc-500 tabular-nums">
+                    {formatOther(s.weight, unit)}
+                  </span>
+                </div>
               </td>
               <td className="px-2 py-1">
                 <NumberInput
@@ -290,7 +299,7 @@ function ExerciseCard({
           + Add set
         </button>
         <span className="text-xs text-zinc-500">
-          Volume {exerciseVolume(exercise).toLocaleString()} {unit}
+          Volume {formatBoth(exerciseVolume(exercise), unit)}
         </span>
       </footer>
     </section>

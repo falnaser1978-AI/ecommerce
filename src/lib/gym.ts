@@ -147,3 +147,58 @@ export function parseData(raw: string | null): GymData {
   }
   return emptyData;
 }
+
+/*
+ * Units: every weight is stored in kilograms. The user's unit (kg or lb) only decides how
+ * weights are shown and typed; the app always shows both, the chosen unit first.
+ */
+
+/** Pounds in one kilogram. */
+export const LB_PER_KG = 2.20462;
+
+export function otherUnit(unit: Unit): Unit {
+  return unit === "kg" ? "lb" : "kg";
+}
+
+/** A stored weight (kg) in the given unit. */
+export function kgTo(unit: Unit, kg: number): number {
+  return unit === "kg" ? kg : kg * LB_PER_KG;
+}
+
+/** A weight typed in `unit`, converted to kg for storing (3 decimals, enough to round-trip). */
+export function toKg(unit: Unit, value: number): number {
+  return unit === "kg" ? value : Math.round((value / LB_PER_KG) * 1000) / 1000;
+}
+
+/** A stored weight (kg) for an input box in the chosen unit, to 0.1: 61.235 kg → 135 lb, 225 kg → 496 lb. */
+export function weightForInput(kg: number, unit: Unit): number {
+  return Math.round(kgTo(unit, kg) * 10) / 10;
+}
+
+/** Up to 1 decimal below 100, whole numbers from 100 up (e.g. 5.5, 187, 8,020). */
+function formatAmount(n: number): string {
+  return n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) < 100 ? 1 : 0 });
+}
+
+/** A stored weight (kg) in both units, the chosen one first: "225 kg · 496 lb" or "496 lb · 225 kg". */
+export function formatBoth(kg: number, unit: Unit): string {
+  return `${formatAmount(kgTo(unit, kg))} ${unit} · ${formatOther(kg, unit)}`;
+}
+
+/** A stored weight (kg) in the unit that wasn't chosen, e.g. "225 kg" when lb is chosen. */
+export function formatOther(kg: number, unit: Unit): string {
+  const other = otherUnit(unit);
+  return `${formatAmount(kgTo(other, kg))} ${other}`;
+}
+
+/** Workouts whose weights were written in `unit` (older files, browser data), converted to kg. */
+export function workoutsToKg(workouts: Workout[], unit: Unit): Workout[] {
+  if (unit === "kg") return workouts;
+  return workouts.map((w) => ({
+    ...w,
+    exercises: w.exercises.map((ex) => ({
+      ...ex,
+      sets: ex.sets.map((st) => ({ ...st, weight: toKg("lb", st.weight) })),
+    })),
+  }));
+}

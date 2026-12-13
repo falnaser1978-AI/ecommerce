@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { SaveStatus } from "@/hooks/useGymStore";
-import { formatDate, Unit } from "@/lib/gym";
+import { formatBoth, formatDate, Unit } from "@/lib/gym";
 import { createClient } from "@/lib/supabase/client";
 
 type SetLine = {
@@ -116,7 +116,7 @@ export default function AllSets({ unit, status }: { unit: Unit; status: SaveStat
                 <td className={`${td} font-medium`}>{l.exercise}</td>
                 <td className={`${td} text-right tabular-nums`}>{l.set_number}</td>
                 <td className={`${td} whitespace-nowrap text-right tabular-nums`}>
-                  {l.weight > 0 ? `${l.weight.toLocaleString()} ${unit}` : "Bodyweight"}
+                  {l.weight > 0 ? formatBoth(l.weight, unit) : "Bodyweight"}
                 </td>
                 <td className={`${td} text-right tabular-nums`}>{l.reps}</td>
                 <td className={`${td} text-right tabular-nums`}>{l.rpe ?? "–"}</td>

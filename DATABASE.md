@@ -26,14 +26,27 @@ that holds it.
 | `exercise_position` | integer | Order of the exercise inside the workout |
 | `set_number` | integer | 1, 2, 3… within the exercise |
 | `reps` | integer | Reps done (0 or more) |
-| `weight` | numeric | Weight lifted (0 or more), in the account's unit. 0 = bodyweight |
+| `weight` | numeric, 3 decimals | Weight lifted (0 or more), **always in kg**. 0 = bodyweight |
 | `done` | boolean | Ticked off or not |
 | `rpe` | smallint (whole number), 1–10 | **How it felt**: rate of perceived exertion, 1 = easy, 10 = nothing left |
 | `record_id` | uuid → `personal_records.id`, required | **The link**: the personal record for this set's exercise |
 | `form_video_path` | text, optional | **Planned file**: a form-check video for this set (see below). Empty for now |
 
 Indexes on `(user_id, workout_date)` and `(user_id, lower(exercise))` keep filtering by
-date and exercise fast. A small extra table, `profiles`, stores each user's unit (kg or lb).
+date and exercise fast. A small extra table, `profiles`, stores each user's chosen unit.
+
+### Units: kg and lb, the user chooses
+
+- **Stored in kg.** Every weight in the database is kilograms, whoever logged it.
+- **Each user picks kg or lb** with the kg / lb switch in the app (saved in `profiles.unit`).
+  That only changes what they see first and what they type in; it never changes the data.
+- **Both are always shown**, the chosen unit first: "225 kg · 496 lb" for a kg user,
+  "496 lb · 225 kg" for an lb user, for the same set.
+- **Typing in lb** converts to kg before saving (135 lb → 61.235 kg). `weight` keeps 3
+  decimals so it converts back to exactly 135 lb.
+- 1 kg = 2.20462 lb. Converted numbers are rounded for display: one decimal below 100, whole
+  numbers from 100 up.
+- This document and `questions.sql` list kg first, then lb.
 
 ## The second table: `personal_records`
 
@@ -76,24 +89,24 @@ workout_sets (many)                          personal_records (one per exercise)
 **Security:** row-level security is on for both tables. Signed-in users can only read, add,
 change or delete their own rows; signed-out visitors can't read anything.
 
-## The rows: this week (Mon 7 – Sun 13 Dec 2026, in lb)
+## The rows: this week (Mon 7 – Sun 13 Dec 2026)
 
 The main table was emptied on 13 Dec and rebuilt with 10 realistic sets: a push / legs /
 pull week. The 8 rows it held before are saved in
 [`supabase/backup/2026-12-13_workout_sets_before_rebuild.sql`](supabase/backup/2026-12-13_workout_sets_before_rebuild.sql)
 and can be restored by running that file.
 
-| day | workout | exercise | set | reps | weight | RPE | linked record |
+| day | workout | exercise | set | reps | weight (kg · lb) | RPE | linked record |
 |---|---|---|---|---|---|---|---|
-| Mon 7 | Push day | Bench press | 1 | 8 | 135 | 7 | Bench press |
-| Mon 7 | Push day | Bench press | 2 | 6 | 145 | 8 | Bench press |
-| Mon 7 | Push day | Bench press | 3 | 4 | 150 | 9 | Bench press ⭐ |
-| Mon 7 | Push day | Overhead press | 1 | 8 | 85 | 8 | Overhead press ⭐ |
-| Wed 9 | Leg day | Squat | 1 | 5 | 185 | 7 | Squat |
-| Wed 9 | Leg day | Squat | 2 | 5 | 195 | 8 | Squat |
-| Wed 9 | Leg day | Squat | 3 | 3 | 205 | 9 | Squat ⭐ |
-| Fri 11 | Pull day | Deadlift | 1 | 5 | 225 | 8 | Deadlift ⭐ |
-| Fri 11 | Pull day | Barbell row | 1 | 10 | 115 | 7 | Barbell row ⭐ |
+| Mon 7 | Push day | Bench press | 1 | 8 | 135 kg · 298 lb | 7 | Bench press |
+| Mon 7 | Push day | Bench press | 2 | 6 | 145 kg · 320 lb | 8 | Bench press |
+| Mon 7 | Push day | Bench press | 3 | 4 | 150 kg · 331 lb | 9 | Bench press ⭐ |
+| Mon 7 | Push day | Overhead press | 1 | 8 | 85 kg · 187 lb | 8 | Overhead press ⭐ |
+| Wed 9 | Leg day | Squat | 1 | 5 | 185 kg · 408 lb | 7 | Squat |
+| Wed 9 | Leg day | Squat | 2 | 5 | 195 kg · 430 lb | 8 | Squat |
+| Wed 9 | Leg day | Squat | 3 | 3 | 205 kg · 452 lb | 9 | Squat ⭐ |
+| Fri 11 | Pull day | Deadlift | 1 | 5 | 225 kg · 496 lb | 8 | Deadlift ⭐ |
+| Fri 11 | Pull day | Barbell row | 1 | 10 | 115 kg · 254 lb | 7 | Barbell row ⭐ |
 | Fri 11 | Pull day | Pull-up | 1 | 8 | 0 (bodyweight) | 8 | Pull-up ⭐ |
 
 ⭐ = this set is the personal record. Every row has an RPE, every row is linked to a record,
@@ -133,39 +146,40 @@ The full queries and answers are in [`supabase/questions.sql`](supabase/question
 
 **1. What's my heaviest set of each exercise this week?**
 
-| exercise | heaviest | reps | day |
+| exercise | heaviest (kg · lb) | reps | day |
 |---|---|---|---|
-| Barbell row | 115 | 10 | Fri 11 |
-| Bench press | 150 | 4 | Mon 7 |
-| Deadlift | 225 | 5 | Fri 11 |
-| Overhead press | 85 | 8 | Mon 7 |
+| Barbell row | 115 kg · 254 lb | 10 | Fri 11 |
+| Bench press | 150 kg · 331 lb | 4 | Mon 7 |
+| Deadlift | 225 kg · 496 lb | 5 | Fri 11 |
+| Overhead press | 85 kg · 187 lb | 8 | Mon 7 |
 | Pull-up | bodyweight | 8 | Fri 11 |
-| Squat | 205 | 3 | Wed 9 |
+| Squat | 205 kg · 452 lb | 3 | Wed 9 |
 
 **2. How much did I lift in total each day this week?** (weight × reps)
 
 | day | sets | reps | total volume |
 |---|---|---|---|
-| Mon 7 | 4 | 26 | 3,230 lb |
-| Wed 9 | 3 | 13 | 2,515 lb |
-| Fri 11 | 3 | 23 | 2,275 lb |
+| Mon 7 | 4 | 26 | 3,230 kg · 7,121 lb |
+| Wed 9 | 3 | 13 | 2,515 kg · 5,545 lb |
+| Fri 11 | 3 | 23 | 2,275 kg · 5,016 lb |
 
-Week total: 8,020 lb. Check Monday by hand: 135×8 + 145×6 + 150×4 + 85×8 =
-1,080 + 870 + 600 + 680 = **3,230**.
+Week total: 8,020 kg · 17,681 lb. Check Monday by hand (kg): 135×8 + 145×6 + 150×4 + 85×8 =
+1,080 + 870 + 600 + 680 = **3,230 kg**, and 3,230 × 2.20462 = **7,121 lb**.
 
 **3. (Needs both tables) How close was each set to my personal record, and how hard did it
 feel?** Each set is joined to its record through `record_id`.
 
 | set | RPE | record | % of record |
 |---|---|---|---|
-| Bench 135 × 8 | 7 | 150 × 4 | 90% |
-| Bench 145 × 6 | 8 | 150 × 4 | 97% |
-| Bench 150 × 4 | 9 | 150 × 4 | 100% ⭐ |
-| Squat 185 × 5 | 7 | 205 × 3 | 90% |
-| Squat 195 × 5 | 8 | 205 × 3 | 95% |
-| Squat 205 × 3 | 9 | 205 × 3 | 100% ⭐ |
+| Bench 135 kg (298 lb) × 8 | 7 | 150 kg (331 lb) × 4 | 90% |
+| Bench 145 kg (320 lb) × 6 | 8 | 150 kg (331 lb) × 4 | 97% |
+| Bench 150 kg (331 lb) × 4 | 9 | 150 kg (331 lb) × 4 | 100% ⭐ |
+| Squat 185 kg (408 lb) × 5 | 7 | 205 kg (452 lb) × 3 | 90% |
+| Squat 195 kg (430 lb) × 5 | 8 | 205 kg (452 lb) × 3 | 95% |
+| Squat 205 kg (452 lb) × 3 | 9 | 205 kg (452 lb) × 3 | 100% ⭐ |
 
-The other loaded sets (Overhead press, Deadlift, Barbell row) are each the record, at 100%.
+The percentage is the same in kg or lb. The other loaded sets (Overhead press, Deadlift,
+Barbell row) are each the record, at 100%.
 **What it tells me:** at about 90% of my best a set feels like RPE 7, and at my best it's RPE
 8–9. That's a useful guide for picking warm-up and working weights.
 
