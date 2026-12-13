@@ -25,7 +25,7 @@ RepForge keeps its data in Supabase (Postgres) in two tables:
 | `reps` | integer | Reps done (0 or more) |
 | `weight` | numeric | Weight lifted (0 or more), in the account's unit |
 | `done` | boolean | Ticked off or not |
-| `rpe` | integer, 1–10, optional | **How it felt**: rate of perceived exertion, 1 = easy, 10 = nothing left |
+| `rpe` | smallint (whole number), 1–10 | **How it felt**: rate of perceived exertion, 1 = easy, 10 = nothing left |
 
 Indexes on `(user_id, workout_date)` and `(user_id, lower(exercise))` keep filtering by
 date and exercise fast. A second small table, `profiles`, stores each user's unit (kg or lb).
@@ -97,8 +97,12 @@ Every row has an RPE value.
 update public.workout_sets set reps = 12
 where workout_name = 'Upper body' and exercise = 'Barbell row' and set_number = 1;
 ```
-In the Table Editor that row now shows `reps` 12 and a newer `updated_at`, while `created_at`
-still says 9 Dec. The Barbell row personal record changed to 115 × 12 on its own.
+In the Table Editor that row now shows `reps` 12, while `created_at` still says 9 Dec. It is
+the only row whose lifting data (exercise, weight, reps) changed. The Barbell row personal
+record changed to 115 × 12 on its own.
+
+Every row's `updated_at` is newer than its `created_at`, because filling in `rpe` also counts
+as a change. The Barbell row's `updated_at` (16:48:26 UTC on 13 Dec) is the reps fix itself.
 
 **Added a column:** `rpe` (how it felt) didn't exist at first:
 ```sql
