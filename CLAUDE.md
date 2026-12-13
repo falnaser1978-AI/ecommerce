@@ -22,12 +22,15 @@ personal records.
   Read `node_modules/next/dist/docs/` before changing Next.js code (see AGENTS.md).
 - **Data:** Supabase project `dgiyndpxjqhwnhtpvucb` with email/password sign-in and
   row-level security on every table.
-  - `workout_sets`: one row per set (the main table), with an optional `rpe` column.
-  - `personal_records`: best set per exercise, kept up to date by a trigger on `workout_sets`.
+  - `workout_sets`: one row per set (the main table), with `rpe`, an optional
+    `form_video_path`, and a required `record_id` filled in by a trigger.
+  - `personal_records`: best set per exercise, kept up to date by triggers on `workout_sets`.
+    Every set points to its exercise's record.
   - `profiles`: each user's unit (kg or lb).
   - Schema changes go in `supabase/migrations/`. See `DATABASE.md` for the tables and
     `supabase/questions.sql` for saved queries.
 - **Hosting:** Vercel. Pushes to `main` on GitHub (`falnaser1978-AI/ecommerce`) deploy to
   https://ecommerce-two-phi-25.vercel.app.
 - **Test account:** `repforge-test@example.com`, credentials in `.env.test.local`. Its
-  workouts (Upper body, Leg day, Pull day, Cloud test push) are kept on purpose.
+  10 sets (Push day, Leg day, Pull day, week of 7 Dec 2026) are kept on purpose. A backup
+  of the earlier 8 rows is in `supabase/backup/`.

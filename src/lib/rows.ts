@@ -38,7 +38,10 @@ export function workoutToRows(w: Workout, userId: string): SetInsert[] {
 
 /** Group set rows back into workouts → exercises → sets, in their saved order. */
 export function rowsToWorkouts(
-  rows: Omit<SetRow, "created_at" | "updated_at" | "user_id" | "rpe">[],
+  rows: Omit<
+    SetRow,
+    "created_at" | "updated_at" | "user_id" | "rpe" | "record_id" | "form_video_path"
+  >[],
 ): Workout[] {
   const sorted = [...rows].sort(
     (a, b) =>

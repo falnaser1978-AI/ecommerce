@@ -69,7 +69,9 @@ export type Database = {
           done: boolean;
           exercise: string;
           exercise_position: number;
+          form_video_path: string | null;
           id: string;
+          record_id: string;
           reps: number;
           rpe: number | null;
           set_number: number;
@@ -86,7 +88,9 @@ export type Database = {
           done?: boolean;
           exercise: string;
           exercise_position?: number;
+          form_video_path?: string | null;
           id?: string;
+          record_id?: string;
           reps: number;
           rpe?: number | null;
           set_number: number;
@@ -103,7 +107,9 @@ export type Database = {
           done?: boolean;
           exercise?: string;
           exercise_position?: number;
+          form_video_path?: string | null;
           id?: string;
+          record_id?: string;
           reps?: number;
           rpe?: number | null;
           set_number?: number;
@@ -115,7 +121,15 @@ export type Database = {
           workout_name?: string;
           workout_notes?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "workout_sets_record_id_fkey";
+            columns: ["record_id"];
+            isOneToOne: false;
+            referencedRelation: "personal_records";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: { [_ in never]: never };
