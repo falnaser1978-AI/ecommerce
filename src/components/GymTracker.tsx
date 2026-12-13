@@ -17,6 +17,7 @@ import {
   workoutVolume,
 } from "@/lib/gym";
 import { withUuids } from "@/lib/rows";
+import AllSets from "./AllSets";
 import AuthScreen from "./AuthScreen";
 import Logo from "./Logo";
 import WorkoutEditor from "./WorkoutEditor";
@@ -51,6 +52,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
     dismissLocal,
   } = useGymStore(userId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<"workouts" | "sets">("workouts");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const workouts = useMemo(
@@ -76,6 +78,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
   const addWorkout = (w: Workout) => {
     update((d) => ({ ...d, workouts: [...d.workouts, w] }));
     setSelectedId(w.id);
+    setView("workouts");
   };
 
   const repeatWorkout = (w: Workout) =>
@@ -208,12 +211,41 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
         <Stat label="Total volume" value={`${totals.volume.toLocaleString()} ${data.unit}`} />
       </div>
 
+      <div
+        role="tablist"
+        aria-label="View"
+        className="mb-4 inline-flex overflow-hidden rounded-md border border-zinc-300 text-sm dark:border-zinc-700"
+      >
+        {(
+          [
+            ["workouts", "Workouts"],
+            ["sets", "All sets"],
+          ] as const
+        ).map(([v, label]) => (
+          <button
+            key={v}
+            role="tab"
+            aria-selected={view === v}
+            onClick={() => setView(v)}
+            className={`px-4 py-1.5 ${
+              view === v
+                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {loadError ? (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
           Couldn&apos;t load your workouts: {loadError}
         </p>
       ) : !loaded ? (
         <p className="text-sm text-zinc-500">Loading your workouts…</p>
+      ) : view === "sets" ? (
+        <AllSets unit={data.unit} status={status} />
       ) : (
         <div className="grid gap-6 md:grid-cols-[280px_1fr]">
           <aside className={`space-y-3 ${selected ? "hidden md:block" : ""}`}>

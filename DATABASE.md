@@ -171,7 +171,8 @@ The other loaded sets (Overhead press, Deadlift, Barbell row) are each the recor
 
 ## Security check (Supabase security advisor, 13 Dec 2026)
 
-Supabase's security advisor gave 3 warnings. In my own words:
+Supabase's security advisor gave 3 warnings (checked twice on 13 Dec, same result both times).
+In my own words:
 
 1. **A built-in helper function can be run by anyone, even without signing in.**
    `rls_auto_enable()` is a Supabase helper that turns on row-level security for new tables.
@@ -203,5 +204,7 @@ Run the files in `supabase/migrations/` in order (in the Supabase SQL editor, or
 3. adds the `rpe` column and the `personal_records` table with its trigger,
 4. links every set to its record (`record_id`) and adds `form_video_path`.
 
-The app doesn't show RPE, personal records or videos yet; they live in the database. Saving
-from the app leaves RPE and video values untouched and fills `record_id` automatically.
+The app's **All sets** tab lists every row of `workout_sets` with its RPE, and marks the set
+that holds each personal record with ⭐ (it joins each set to its record through `record_id`).
+Editing RPE and uploading videos aren't in the app yet. Saving from the app leaves RPE and
+video values untouched and fills `record_id` automatically.
