@@ -55,6 +55,9 @@ workout_sets (many)                          personal_records (one per exercise)
                                              └────────────────────────────┘
 ```
 
+Right now there are 4 records: Barbell row 115 × 12, Bench press 145 × 6, Deadlift 140 × 3,
+Squat 100 × 5.
+
 - **By exercise:** every set of "Bench press" belongs to your one "Bench press" record. That's
   a *one-to-many* link: one record, many sets.
 - **By `set_id`:** a foreign key pointing at the single set row that holds the record, so you
@@ -67,13 +70,23 @@ workout_sets (many)                          personal_records (one per exercise)
 **Security:** row-level security is on for both tables. Signed-in users can only read, add, change or delete
 their own rows; signed-out visitors can't read anything.
 
-## The 3 rows: this week (Wed 9 Dec 2026, "Upper body", in lb)
+## The rows: this week (in lb)
+
+The table holds 8 rows in 4 workouts. The main 3 are Wednesday's "Upper body" session:
 
 | exercise | set | reps | weight | done | RPE |
 |---|---|---|---|---|---|
 | Bench press | 1 | 8 | 135 | ✅ | 7 |
 | Bench press | 2 | 6 | 145 | ✅ | 9 |
 | Barbell row | 1 | **12** | 115 | ✅ | 8 |
+
+The other 5 rows are earlier test workouts, kept so the app has a fuller week:
+
+| day | workout | exercise | sets |
+|---|---|---|---|
+| Thu 10 Dec | Leg day | Squat 100 × 5 | 2 |
+| Fri 11 Dec | Pull day | Deadlift 140 × 3 | 1 |
+| Sun 13 Dec | Cloud test push | Bench press 70 × 6 | 2 |
 
 **Changed a row:** the Barbell row set was first logged as 10 reps and corrected to 12:
 ```sql
@@ -104,7 +117,7 @@ alter table public.workout_sets add column rpe smallint check (rpe between 1 and
     ...
   );
   ```
-- **INSERT**: adds rows. This is how the 3 sets above went in:
+- **INSERT**: adds rows. This is how the Wednesday sets went in:
   ```sql
   insert into public.workout_sets (workout_date, workout_name, exercise, set_number, reps, weight, done, ...)
   values ('2026-12-09', 'Upper body', 'Bench press', 1, 8, 135, true), ...;
@@ -124,14 +137,19 @@ The full queries are in [`supabase/questions.sql`](supabase/questions.sql).
 |---|---|---|---|
 | Barbell row | 115 | 12 | Wed 9 Dec |
 | Bench press | 145 | 6 | Wed 9 Dec |
+| Deadlift | 140 | 3 | Fri 11 Dec |
+| Squat | 100 | 5 | Thu 10 Dec |
 
 **2. How much did I lift in total each day this week?** (weight × reps)
 
 | day | sets | reps | total volume |
 |---|---|---|---|
 | Wed 9 Dec | 3 | 26 | 3,330 lb |
+| Thu 10 Dec | 2 | 10 | 1,000 lb |
+| Fri 11 Dec | 1 | 3 | 420 lb |
+| Sun 13 Dec | 2 | 12 | 840 lb |
 
-Check it by hand from the 3 rows: 135×8 + 145×6 + 115×12 = 1,080 + 870 + 1,380 = **3,330**.
+Week total: 5,590 lb. Check Wednesday by hand from its 3 rows: 135×8 + 145×6 + 115×12 = 1,080 + 870 + 1,380 = **3,330**.
 (It was 3,100 before the Barbell row set was corrected from 10 to 12 reps.)
 
 ## Rebuilding it

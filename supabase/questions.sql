@@ -15,6 +15,8 @@ order by lower(exercise), weight desc, reps desc;
 --   exercise     | heaviest_weight | reps | workout_date
 --   Barbell row  |          115.00 |   12 | 2026-12-09
 --   Bench press  |          145.00 |    6 | 2026-12-09
+--   Deadlift     |          140.00 |    3 | 2026-12-11
+--   Squat        |          100.00 |    5 | 2026-12-10
 
 -- Q2. How much did I lift in total (weight x reps) each day this week?
 select workout_date, to_char(workout_date, 'Dy') as day,
@@ -28,8 +30,11 @@ order by workout_date;
 -- Answer (run 2026-12-13):
 --   workout_date | day | sets | total_reps | total_volume
 --   2026-12-09   | Wed |    3 |         26 |      3330.00
--- Wednesday's upper-body session: 3 sets, 26 reps, 3,330 lb moved
--- (135x8 + 145x6 + 115x12 = 1,080 + 870 + 1,380).
+--   2026-12-10   | Thu |    2 |         10 |      1000.00
+--   2026-12-11   | Fri |    1 |          3 |       420.00
+--   2026-12-13   | Sun |    2 |         12 |       840.00
+-- Wednesday's upper-body session was the biggest day: 3,330 lb
+-- (135x8 + 145x6 + 115x12 = 1,080 + 870 + 1,380). Week total: 5,590 lb.
 -- (Before the Barbell row set was corrected from 10 to 12 reps it was 24 reps, 3,100 lb.)
 
 -- Bonus: my personal records, read from the second table, with how hard that set felt.
@@ -40,3 +45,5 @@ order by pr.exercise;
 --   exercise    | best_weight | best_reps | achieved_on | rpe
 --   Barbell row |      115.00 |        12 | 2026-12-09  |   8
 --   Bench press |      145.00 |         6 | 2026-12-09  |   9
+--   Deadlift    |      140.00 |         3 | 2026-12-11  |
+--   Squat       |      100.00 |         5 | 2026-12-10  |
