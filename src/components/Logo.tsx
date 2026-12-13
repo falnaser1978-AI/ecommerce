@@ -31,7 +31,7 @@ export default function Logo() {
         <h1 className="text-2xl font-extrabold leading-none tracking-tight">
           Rep<span className="text-emerald-600 dark:text-emerald-400">Forge</span>
         </h1>
-        <p className="mt-1 text-sm text-zinc-500">Forge every rep. Saved in this browser.</p>
+        <p className="mt-1 text-sm text-zinc-500">Forge every rep.</p>
       </div>
     </div>
   );

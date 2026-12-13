@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { useGymStore } from "@/hooks/useGymStore";
+import { SaveStatus, useGymStore } from "@/hooks/useGymStore";
+import { useSession } from "@/hooks/useSession";
+import { createClient } from "@/lib/supabase/client";
 import {
   allExerciseNames,
   daysAgo,
   formatDate,
+  isUuid,
   newWorkout,
   parseData,
   setCount,
@@ -14,11 +17,39 @@ import {
   Workout,
   workoutVolume,
 } from "@/lib/gym";
+import AuthScreen from "./AuthScreen";
 import Logo from "./Logo";
 import WorkoutEditor from "./WorkoutEditor";
 
+/** Shows the sign-in screen until there is a session, then the tracker. */
 export default function GymTracker() {
-  const { data, loaded, update } = useGymStore();
+  const session = useSession();
+  if (session === undefined) {
+    return <p className="p-6 text-sm text-zinc-500">Loading…</p>;
+  }
+  if (!session) return <AuthScreen />;
+  return (
+    <Tracker
+      key={session.user.id}
+      userId={session.user.id}
+      email={session.user.email ?? ""}
+    />
+  );
+}
+
+function Tracker({ userId, email }: { userId: string; email: string }) {
+  const {
+    data,
+    loaded,
+    loadError,
+    status,
+    saveError,
+    update,
+    retry,
+    localWorkouts,
+    importLocal,
+    dismissLocal,
+  } = useGymStore(userId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -83,8 +114,15 @@ export default function GymTracker() {
       alert("That file has no workouts in it.");
       return;
     }
-    if (confirm(`Replace your current data with ${parsed.workouts.length} imported workouts?`)) {
-      update(() => parsed);
+    if (
+      confirm(
+        `Replace all workouts in your account with the ${parsed.workouts.length} in this file?`,
+      )
+    ) {
+      update(() => ({
+        ...parsed,
+        workouts: parsed.workouts.map((w) => (isUuid(w.id) ? w : { ...w, id: uid() })),
+      }));
       setSelectedId(null);
     }
   };
@@ -97,6 +135,7 @@ export default function GymTracker() {
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Logo />
         <div className="flex flex-wrap items-center gap-2">
+          <SaveIndicator status={status} error={saveError} onRetry={retry} />
           <div className="flex overflow-hidden rounded-md border border-zinc-300 text-sm dark:border-zinc-700">
             {(["kg", "lb"] as const).map((u) => (
               <button
@@ -129,8 +168,39 @@ export default function GymTracker() {
               e.target.value = "";
             }}
           />
+          <div className="flex items-center gap-2 border-l border-zinc-300 pl-2 dark:border-zinc-700">
+            <span className="hidden max-w-[180px] truncate text-sm text-zinc-500 sm:inline" title={email}>
+              {email}
+            </span>
+            <button className={btn} onClick={() => createClient().auth.signOut()}>
+              Sign out
+            </button>
+          </div>
         </div>
       </header>
+
+      {localWorkouts.length > 0 && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/30">
+          <span>
+            {localWorkouts.length === 1
+              ? "1 workout is"
+              : `${localWorkouts.length} workouts are`}{" "}
+            saved only in this browser. Add {localWorkouts.length === 1 ? "it" : "them"} to your
+            account?
+          </span>
+          <div className="flex gap-2">
+            <button
+              onClick={importLocal}
+              className="rounded-md bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700"
+            >
+              Add to my account
+            </button>
+            <button onClick={dismissLocal} className={btn}>
+              Not now
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mb-6 grid grid-cols-3 gap-3">
         <Stat label="Workouts" value={totals.workouts.toString()} />
@@ -138,8 +208,12 @@ export default function GymTracker() {
         <Stat label="Total volume" value={`${totals.volume.toLocaleString()} ${data.unit}`} />
       </div>
 
-      {!loaded ? (
-        <p className="text-sm text-zinc-500">Loading…</p>
+      {loadError ? (
+        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+          Couldn&apos;t load your workouts: {loadError}
+        </p>
+      ) : !loaded ? (
+        <p className="text-sm text-zinc-500">Loading your workouts…</p>
       ) : (
         <div className="grid gap-6 md:grid-cols-[280px_1fr]">
           <aside className={`space-y-3 ${selected ? "hidden md:block" : ""}`}>
@@ -214,5 +288,32 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="text-xs text-zinc-500">{label}</div>
       <div className="mt-1 text-lg font-semibold tabular-nums">{value}</div>
     </div>
+  );
+}
+
+function SaveIndicator({
+  status,
+  error,
+  onRetry,
+}: {
+  status: SaveStatus;
+  error: string | null;
+  onRetry: () => void;
+}) {
+  if (status === "error") {
+    return (
+      <span className="flex items-center gap-2 text-sm text-red-600" title={error ?? undefined}>
+        Not saved
+        <button onClick={onRetry} className="font-medium underline">
+          Retry
+        </button>
+      </span>
+    );
+  }
+  if (status === "idle") return null;
+  return (
+    <span className="text-sm text-zinc-500" aria-live="polite">
+      {status === "saving" ? "Saving…" : "Saved"}
+    </span>
   );
 }
