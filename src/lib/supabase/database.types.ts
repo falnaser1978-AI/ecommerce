@@ -19,36 +19,54 @@ export type Database = {
         Update: { unit?: string; updated_at?: string; user_id?: string };
         Relationships: [];
       };
-      workouts: {
+      workout_sets: {
         Row: {
           created_at: string;
-          date: string;
-          exercises: NonNullable<Json>;
+          done: boolean;
+          exercise: string;
+          exercise_position: number;
           id: string;
-          name: string;
-          notes: string;
+          reps: number;
+          set_number: number;
           updated_at: string;
           user_id: string;
+          weight: number;
+          workout_date: string;
+          workout_id: string;
+          workout_name: string;
+          workout_notes: string;
         };
         Insert: {
           created_at?: string;
-          date?: string;
-          exercises?: NonNullable<Json>;
-          id: string;
-          name?: string;
-          notes?: string;
+          done?: boolean;
+          exercise: string;
+          exercise_position?: number;
+          id?: string;
+          reps: number;
+          set_number: number;
           updated_at?: string;
           user_id?: string;
+          weight: number;
+          workout_date?: string;
+          workout_id: string;
+          workout_name?: string;
+          workout_notes?: string;
         };
         Update: {
           created_at?: string;
-          date?: string;
-          exercises?: NonNullable<Json>;
+          done?: boolean;
+          exercise?: string;
+          exercise_position?: number;
           id?: string;
-          name?: string;
-          notes?: string;
+          reps?: number;
+          set_number?: number;
           updated_at?: string;
           user_id?: string;
+          weight?: number;
+          workout_date?: string;
+          workout_id?: string;
+          workout_name?: string;
+          workout_notes?: string;
         };
         Relationships: [];
       };

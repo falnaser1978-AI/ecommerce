@@ -8,7 +8,6 @@ import {
   allExerciseNames,
   daysAgo,
   formatDate,
-  isUuid,
   newWorkout,
   parseData,
   setCount,
@@ -17,6 +16,7 @@ import {
   Workout,
   workoutVolume,
 } from "@/lib/gym";
+import { withUuids } from "@/lib/rows";
 import AuthScreen from "./AuthScreen";
 import Logo from "./Logo";
 import WorkoutEditor from "./WorkoutEditor";
@@ -121,7 +121,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
     ) {
       update(() => ({
         ...parsed,
-        workouts: parsed.workouts.map((w) => (isUuid(w.id) ? w : { ...w, id: uid() })),
+        workouts: parsed.workouts.map(withUuids),
       }));
       setSelectedId(null);
     }

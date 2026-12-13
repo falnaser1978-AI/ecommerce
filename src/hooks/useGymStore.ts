@@ -2,17 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import type { Json } from "@/lib/supabase/database.types";
-import {
-  Exercise,
-  GymData,
-  isUuid,
-  parseData,
-  STORAGE_KEY,
-  uid,
-  Unit,
-  Workout,
-} from "@/lib/gym";
+import { GymData, parseData, STORAGE_KEY, Unit, Workout } from "@/lib/gym";
+import { rowsToWorkouts, SET_COLUMNS, withUuids, workoutToRows } from "@/lib/rows";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -22,9 +13,10 @@ const IMPORTED_KEY = `${STORAGE_KEY}:imported-backup`;
 type Synced = { unit: Unit; workouts: Map<string, Workout> };
 
 /**
- * Workouts for the signed-in user, stored in Supabase.
- * Edits update local state at once and are saved after a short pause; each save
- * sends only workouts whose object changed since the last successful save.
+ * Workouts for the signed-in user, stored in Supabase as one row per set
+ * (table workout_sets). Edits update local state at once and are saved after a
+ * short pause; each save sends only workouts whose object changed since the
+ * last successful save.
  */
 export function useGymStore(userId: string) {
   const [data, setData] = useState<GymData>({ version: 1, unit: "kg", workouts: [] });
@@ -45,7 +37,7 @@ export function useGymStore(userId: string) {
     let cancelled = false;
     const supabase = createClient();
     Promise.all([
-      supabase.from("workouts").select("id, name, date, notes, exercises"),
+      supabase.from("workout_sets").select(SET_COLUMNS),
       supabase.from("profiles").select("unit").eq("user_id", userId).maybeSingle(),
     ]).then(([w, p]) => {
       if (cancelled) return;
@@ -54,13 +46,7 @@ export function useGymStore(userId: string) {
         setLoadError(error.message);
         return;
       }
-      const workouts: Workout[] = (w.data ?? []).map((r) => ({
-        id: r.id,
-        name: r.name,
-        date: r.date,
-        notes: r.notes,
-        exercises: (r.exercises as unknown as Exercise[]) ?? [],
-      }));
+      const workouts = rowsToWorkouts(w.data ?? []);
       const unit: Unit = p.data?.unit === "lb" ? "lb" : "kg";
       synced.current = { unit, workouts: new Map(workouts.map((x) => [x.id, x])) };
       setData({ version: 1, unit, workouts });
@@ -96,21 +82,21 @@ export function useGymStore(userId: string) {
         if (!changed.length && !removed.length && !unitChanged) break;
 
         setStatus("saving");
-        if (changed.length) {
-          const { error } = await supabase.from("workouts").upsert(
-            changed.map((w) => ({
-              id: w.id,
-              user_id: userId,
-              name: w.name,
-              date: w.date,
-              notes: w.notes,
-              exercises: w.exercises as unknown as NonNullable<Json>,
-            })),
-          );
+        // Changed workouts: write their sets, then remove rows for sets that were deleted.
+        const rows = changed.flatMap((w) => workoutToRows(w, userId));
+        if (rows.length) {
+          const { error } = await supabase.from("workout_sets").upsert(rows);
+          if (error) throw error;
+        }
+        for (const w of changed) {
+          const keep = w.exercises.flatMap((ex) => ex.sets.map((s) => s.id));
+          let q = supabase.from("workout_sets").delete().eq("workout_id", w.id);
+          if (keep.length) q = q.not("id", "in", `(${keep.join(",")})`);
+          const { error } = await q;
           if (error) throw error;
         }
         if (removed.length) {
-          const { error } = await supabase.from("workouts").delete().in("id", removed);
+          const { error } = await supabase.from("workout_sets").delete().in("workout_id", removed);
           if (error) throw error;
         }
         if (unitChanged) {
@@ -164,7 +150,7 @@ export function useGymStore(userId: string) {
 
   /** Copy workouts saved in this browser into the account, keeping a local backup. */
   const importLocal = useCallback(() => {
-    const incoming = localWorkouts.map((w) => (isUuid(w.id) ? w : { ...w, id: uid() }));
+    const incoming = localWorkouts.map(withUuids);
     setData((d) => ({ ...d, workouts: [...d.workouts, ...incoming] }));
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) localStorage.setItem(IMPORTED_KEY, raw);

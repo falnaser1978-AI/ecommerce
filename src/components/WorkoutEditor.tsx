@@ -130,6 +130,12 @@ export default function WorkoutEditor({
         />
       ))}
 
+      {workout.exercises.length === 0 && (
+        <p className="text-sm text-zinc-500">
+          Add an exercise to save this workout. Workouts are stored once they have at least one set.
+        </p>
+      )}
+
       <form onSubmit={addExercise} className="flex gap-2">
         <input
           list="exercise-names"
