@@ -82,11 +82,15 @@ The table holds 8 rows in 4 workouts. The main 3 are Wednesday's "Upper body" se
 
 The other 5 rows are earlier test workouts, kept so the app has a fuller week:
 
-| day | workout | exercise | sets |
-|---|---|---|---|
-| Thu 10 Dec | Leg day | Squat 100 × 5 | 2 |
-| Fri 11 Dec | Pull day | Deadlift 140 × 3 | 1 |
-| Sun 13 Dec | Cloud test push | Bench press 70 × 6 | 2 |
+| day | workout | exercise | set | reps | weight | RPE |
+|---|---|---|---|---|---|---|
+| Thu 10 Dec | Leg day | Squat | 1 | 5 | 100 | 7 |
+| Thu 10 Dec | Leg day | Squat | 2 | 5 | 100 | 8 |
+| Fri 11 Dec | Pull day | Deadlift | 1 | 3 | 140 | 8 |
+| Sun 13 Dec | Cloud test push | Bench press | 1 | 6 | 70 | 5 |
+| Sun 13 Dec | Cloud test push | Bench press | 2 | 6 | 70 | 5 |
+
+Every row has an RPE value.
 
 **Changed a row:** the Barbell row set was first logged as 10 reps and corrected to 12:
 ```sql

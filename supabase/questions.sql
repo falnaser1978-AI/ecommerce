@@ -45,5 +45,5 @@ order by pr.exercise;
 --   exercise    | best_weight | best_reps | achieved_on | rpe
 --   Barbell row |      115.00 |        12 | 2026-12-09  |   8
 --   Bench press |      145.00 |         6 | 2026-12-09  |   9
---   Deadlift    |      140.00 |         3 | 2026-12-11  |
---   Squat       |      100.00 |         5 | 2026-12-10  |
+--   Deadlift    |      140.00 |         3 | 2026-12-11  |   8
+--   Squat       |      100.00 |         5 | 2026-12-10  |   7
