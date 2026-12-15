@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 /**
@@ -63,7 +63,6 @@ export default function TrainingMedia({
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -85,14 +84,21 @@ export default function TrainingMedia({
     load();
   }, [load]);
 
-  async function upload(files: FileList | null) {
-    if (!files || files.length === 0) return;
+  /** Uploads the files picked with the photo or the video button (`expected`). */
+  async function upload(input: HTMLInputElement, expected: Kind) {
+    const files = Array.from(input.files ?? []);
+    input.value = ""; // lets the same file be picked again
+    if (files.length === 0) return;
     const supabase = createClient();
     const problems: string[] = [];
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       const kind = kindOf(file);
-      if (!kind) {
-        problems.push(`${file.name}: only photos and videos can be uploaded.`);
+      if (kind !== expected) {
+        problems.push(
+          expected === "photo"
+            ? `${file.name}: not a photo. Use the video button for videos.`
+            : `${file.name}: not a video. Use the photo button for photos.`,
+        );
         continue;
       }
       const maxMb = kind === "photo" ? PHOTO_MAX_MB : VIDEO_MAX_MB;
@@ -110,7 +116,6 @@ export default function TrainingMedia({
     }
     setUploading(null);
     setErrors(problems);
-    if (fileInput.current) fileInput.current.value = "";
     await load();
   }
 
@@ -118,31 +123,26 @@ export default function TrainingMedia({
   const videos = items.filter((i) => i.kind === "video");
 
   return (
-    <section className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section className="rounded-md border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-semibold">Photos &amp; videos</h3>
+          <h3 className="font-display text-xl uppercase tracking-wide">Photos &amp; videos</h3>
           <p className="text-xs text-zinc-500">
             Private to you. Photos up to {PHOTO_MAX_MB} MB, videos up to {VIDEO_MAX_MB} MB.
           </p>
         </div>
-        <label
-          className={`cursor-pointer rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 ${
-            uploading ? "pointer-events-none opacity-50" : ""
-          }`}
-        >
-          {uploading ? "Uploading…" : "Upload"}
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/*,video/*"
-            multiple
-            className="sr-only"
+        <div className="flex gap-2">
+          <UploadButton
+            kind="photo"
             disabled={!!uploading}
-            onChange={(e) => upload(e.target.files)}
-            aria-label="Upload training photos or videos"
+            onPick={(input) => upload(input, "photo")}
           />
-        </label>
+          <UploadButton
+            kind="video"
+            disabled={!!uploading}
+            onPick={(input) => upload(input, "video")}
+          />
+        </div>
       </div>
 
       {uploading && (
@@ -189,5 +189,56 @@ export default function TrainingMedia({
         </div>
       )}
     </section>
+  );
+}
+
+/** An icon button that opens the file picker for photos only or videos only. */
+function UploadButton({
+  kind,
+  disabled,
+  onPick,
+}: {
+  kind: Kind;
+  disabled: boolean;
+  onPick: (input: HTMLInputElement) => void;
+}) {
+  const label = kind === "photo" ? "Upload photos" : "Upload videos";
+  return (
+    <label
+      title={label}
+      className={`flex cursor-pointer items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-ink hover:bg-ink/80 focus-within:ring-2 focus-within:ring-ink/40 ${
+        disabled ? "pointer-events-none opacity-50" : ""
+      }`}
+    >
+      {kind === "photo" ? <CameraIcon /> : <VideoIcon />}
+      <span>{kind === "photo" ? "Photo" : "Video"}</span>
+      <input
+        type="file"
+        accept={kind === "photo" ? "image/*" : "video/*"}
+        multiple
+        className="sr-only"
+        disabled={disabled}
+        onChange={(e) => onPick(e.currentTarget)}
+        aria-label={label}
+      />
+    </label>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13" r="4" />
+    </svg>
+  );
+}
+
+function VideoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="6" width="14" height="12" rx="2" />
+      <path d="M16 10l6-3v10l-6-3z" />
+    </svg>
   );
 }

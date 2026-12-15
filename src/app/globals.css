@@ -1,31 +1,56 @@
 @import "tailwindcss";
 
 /* RepForge follows the device's light/dark setting (prefers-color-scheme).
-   Tailwind's `dark:` styles use the same setting by default. */
+   Tailwind's `dark:` styles use the same setting by default.
+
+   Look: monochrome and high-contrast, inspired by a gym landing-page concept: black-and-white
+   only, a condensed uppercase display font for headings, flat grey cards and a faint grid
+   behind the page. `ink` is the strong colour (black in light mode, white in dark mode) and
+   `on-ink` the text on top of it. */
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #111111;
+  --ink: #111111;
+  --on-ink: #ffffff;
+  --surface: #f3f3f3;
+  --line: #e2e2e2;
+  --grid: rgb(0 0 0 / 0.045);
   /* Lets the browser draw inputs, the date picker and scrollbars in the matching theme. */
   color-scheme: light dark;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --ink: #f5f5f5;
+    --on-ink: #0a0a0a;
+    --surface: #151515;
+    --line: #262626;
+    --grid: rgb(255 255 255 / 0.04);
   }
 }
 
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-anton);
+}
+
 body {
-  background: var(--background);
+  background-color: var(--background);
+  /* Faint 40px grid, like graph paper. */
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 40px 40px;
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }

@@ -30,7 +30,7 @@ type Props = {
 };
 
 const input =
-  "rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-900";
+  "rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-ink/15 dark:border-zinc-700 dark:bg-zinc-900";
 
 export default function WorkoutEditor({
   userId,
@@ -68,12 +68,12 @@ export default function WorkoutEditor({
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2 md:hidden">
-        <button onClick={onBack} className="text-sm text-emerald-600 dark:text-emerald-400">
+        <button onClick={onBack} className="text-sm text-zinc-500">
           ← All workouts
         </button>
       </div>
 
-      <section className="space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <section className="space-y-3 rounded-md border border-line bg-surface p-4">
         <div className="flex flex-col gap-3 sm:flex-row">
           <label className="flex flex-1 flex-col gap-1">
             <span className="text-xs font-medium text-zinc-500">Workout name</span>
@@ -160,7 +160,7 @@ export default function WorkoutEditor({
         <button
           type="submit"
           disabled={!exerciseName.trim()}
-          className="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
+          className="rounded-md bg-ink px-4 py-1.5 text-sm font-medium text-on-ink hover:bg-ink/80 disabled:opacity-40"
         >
           Add exercise
         </button>
@@ -200,10 +200,10 @@ function ExerciseCard({
     "rounded px-1.5 py-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-30 dark:hover:bg-zinc-800 dark:hover:text-zinc-200";
 
   return (
-    <section className="rounded-xl border border-zinc-200 dark:border-zinc-800">
-      <header className="flex items-center gap-2 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
+    <section className="rounded-md border border-line bg-surface">
+      <header className="flex items-center gap-2 border-b border-zinc-200 px-4 py-2">
         <input
-          className="min-w-0 flex-1 bg-transparent font-semibold outline-none"
+          className="min-w-0 flex-1 bg-transparent font-display text-lg uppercase tracking-wide outline-none"
           value={exercise.name}
           onChange={(e) => onChange((ex) => ({ ...ex, name: e.target.value }))}
           aria-label="Exercise name"
@@ -245,7 +245,7 @@ function ExerciseCard({
           {exercise.sets.map((s, i) => (
             <tr
               key={s.id}
-              className={s.done ? "bg-emerald-50 dark:bg-emerald-950/30" : undefined}
+              className={s.done ? "bg-ink/5" : undefined}
             >
               <td className="px-4 py-1 font-mono text-zinc-500">{i + 1}</td>
               <td className="px-2 py-1">
@@ -272,7 +272,7 @@ function ExerciseCard({
               <td className="px-2 py-1 text-center">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 accent-emerald-600"
+                  className="h-4 w-4 accent-ink"
                   checked={s.done}
                   onChange={(e) => updateSet(s.id, { done: e.target.checked })}
                   aria-label={`Set ${i + 1} done`}
@@ -299,7 +299,7 @@ function ExerciseCard({
           onClick={() =>
             onChange((ex) => ({ ...ex, sets: [...ex.sets, newSet(ex.sets.at(-1))] }))
           }
-          className="text-sm font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+          className="text-sm font-medium text-ink underline-offset-4 hover:underline"
         >
           + Add set
         </button>

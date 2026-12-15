@@ -194,7 +194,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
       </header>
 
       {localWorkouts.length > 0 && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/30">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-ink/30 bg-surface px-4 py-3 text-sm">
           <span>
             {localWorkouts.length === 1
               ? "1 workout is"
@@ -205,7 +205,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
           <div className="flex gap-2">
             <button
               onClick={importLocal}
-              className="rounded-md bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700"
+              className="rounded-md bg-ink px-3 py-1.5 font-medium text-on-ink hover:bg-ink/80"
             >
               Add to my account
             </button>
@@ -262,7 +262,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
           <aside className={`space-y-3 ${selected ? "hidden md:block" : ""}`}>
             <button
               onClick={() => addWorkout(newWorkout())}
-              className="w-full rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+              className="w-full rounded-md bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-ink/80"
             >
               + New workout
             </button>
@@ -277,12 +277,14 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
                   <div
                     className={`group rounded-lg border p-3 ${
                       w.id === selectedId
-                        ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30"
-                        : "border-zinc-200 hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600"
+                        ? "border-ink bg-surface ring-1 ring-ink"
+                        : "border-line bg-surface hover:border-zinc-400 dark:hover:border-zinc-600"
                     }`}
                   >
                     <button className="w-full text-left" onClick={() => setSelectedId(w.id)}>
-                      <div className="font-medium">{w.name || "Untitled workout"}</div>
+                      <div className="font-display text-xl uppercase tracking-wide">
+                        {w.name || "Untitled workout"}
+                      </div>
                       <div className="text-xs text-zinc-500">{formatDate(w.date)}</div>
                       <div className="mt-1 text-xs text-zinc-500">
                         {w.exercises.length} exercises · {setCount(w)} sets ·{" "}
@@ -291,7 +293,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
                     </button>
                     <button
                       onClick={() => repeatWorkout(w)}
-                      className="mt-2 text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                      className="mt-2 text-xs font-medium text-ink underline-offset-4 hover:underline"
                     >
                       Repeat today
                     </button>
@@ -315,7 +317,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
                 onBack={() => setSelectedId(null)}
               />
             ) : (
-              <div className="flex h-full min-h-[200px] items-center justify-center rounded-xl border border-dashed border-zinc-300 text-sm text-zinc-500 dark:border-zinc-700">
+              <div className="flex h-full min-h-[200px] items-center justify-center rounded-md border border-dashed border-zinc-300 text-sm text-zinc-500 dark:border-zinc-700">
                 Pick a workout or start a new one.
               </div>
             )}
@@ -328,9 +330,9 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
-      <div className="text-xs text-zinc-500">{label}</div>
-      <div className="mt-1 text-lg font-semibold tabular-nums">{value}</div>
+    <div className="rounded-md border border-line bg-surface p-3">
+      <div className="text-xs font-medium uppercase tracking-wider text-zinc-500">{label}</div>
+      <div className="mt-1 font-display text-xl tabular-nums tracking-wide lg:text-2xl">{value}</div>
     </div>
   );
 }

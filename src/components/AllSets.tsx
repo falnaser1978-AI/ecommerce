@@ -91,7 +91,7 @@ export default function AllSets({ unit, status }: { unit: Unit; status: SaveStat
         {lines.length} {lines.length === 1 ? "set" : "sets"} · {records} personal{" "}
         {records === 1 ? "record" : "records"} (⭐)
       </p>
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
+      <div className="overflow-x-auto rounded-md border border-line bg-surface">
         <table className="w-full text-sm">
           <thead className="bg-zinc-50 text-xs text-zinc-500 dark:bg-zinc-900">
             <tr>
