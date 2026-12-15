@@ -178,6 +178,9 @@ buckets**: anyone who has a file's link can view it.
 - Checked on localhost: placeholders in the All sets table and an empty workout; a preview
   for Squat set 2, *Pick another* swapped it, *Cancel* uploaded nothing (still 2 photo
   files); a broken image link (set in the browser only) showed *Photo unavailable*.
+- **Check 1, a row with no file (15 Dec 2026):** All sets has 19 sets: the 17 with no file
+  each show the dashed camera tile and *+ Photo*; the 2 with photos (Deadlift set 1, Squat
+  set 3) load (200 px and 320 px wide); no broken pictures.
 
 **Older private buckets removed (15 Dec 2026):** `training-photos` and `training-videos`
 (from the first version) held only 2 test files and were no longer used. At the user's
