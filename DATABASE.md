@@ -155,9 +155,11 @@ buckets**: anyone who has a file's link can view it.
   user's, and couldn't rename or delete files; a non-`https` link in `progress_photo_url` was
   rejected. The test was rolled back, so nothing was left.
 
-**Older private buckets:** `training-photos` and `training-videos` (from the first version)
-are still there with their 2 test files, but the app no longer uses them. They were not
-deleted; ask before removing them.
+**Older private buckets removed (15 Dec 2026):** `training-photos` and `training-videos`
+(from the first version) held only 2 test files and were no longer used. At the user's
+request the files and then both buckets were deleted in the Supabase dashboard, and their
+two storage policies were dropped
+(`supabase/migrations/20261215200000_drop_training_media_policies.sql`).
 
 ## The SQL, in simple words
 

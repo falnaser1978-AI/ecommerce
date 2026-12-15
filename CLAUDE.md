@@ -31,7 +31,8 @@ personal records.
     `progress-videos` (videos, 50 MB, signed-in users, own folder). Files are named
     `progress-photo-<time>.<ext>` / `progress-video-<time>.<ext>`. A set's photo link is in
     `workout_sets.progress_photo_url`. No delete policy: ask before adding one
-    (`src/lib/progressMedia.ts`). The old private `training-*` buckets are unused but kept.
+    (`src/lib/progressMedia.ts`). The old private
+    `training-*` buckets were deleted on 15 Dec 2026.
   - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown
     first and typed in; the app always shows both kg and lb. Convert at the edges
     (`toKg`, `kgTo`, `formatBoth` in `src/lib/gym.ts`), never store lb.
