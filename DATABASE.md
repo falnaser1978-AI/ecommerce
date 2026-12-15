@@ -222,6 +222,12 @@ two storage policies were dropped
   squats, my way."), tested with a canned answer in that browser tab because the free
   OpenRouter limit had been reached; it was dismissed, so nothing was added.
 
+- **Check 2, change the AI's suggestion and save (15 Dec 2026, localhost):** the real AI
+  suggested *Strength* and "Crushed push day with bench press…" for Push day. The category
+  was changed to *Hypertrophy* and the summary to "My version: bench hit 4 reps at 330.7 lb
+  and overhead press felt smooth. Edited before saving.", then **Save**. All 4 Push day
+  rows in `workout_sets` hold the edited version, not the AI's.
+
 ### Today's suggestion (same function, `mode: "suggest"`)
 
 - The **Today** card under *+ New workout* has **✨ Suggest with AI**. The app sends the
