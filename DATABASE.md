@@ -155,6 +155,17 @@ buckets**: anyone who has a file's link can view it.
   user's, and couldn't rename or delete files; a non-`https` link in `progress_photo_url` was
   rejected. The test was rolled back, so nothing was left.
 
+**Checklist on the live website (15 Dec 2026):**
+
+| check | result |
+|---|---|
+| Upload an image through the website (All sets → Squat, set 3 → + Photo) | ✅ "Progress photo added to Squat, set 3." |
+| Storage → `progress-photos`: is the file inside? | ✅ `…/sets/<set id>/progress-photo-1797350946514.png`, image/png, 1,337 bytes |
+| Table → that row: link in `progress_photo_url`? Is it the picture? | ✅ public `https://…/progress-photos/…png` link; opened in a new tab it shows the same picture, byte for byte |
+| Does the picture show in the website? | ✅ thumbnail in the Progress photo column |
+| A row without a file | ✅ saves fine with `progress_photo_url` = null (tested as the test user in a rolled-back transaction, so the 10 sets stayed 10); 8 of the 10 sets have no photo |
+| A big video (8.3 MB .mov) in the photo field | ✅ refused politely: *Sorry, "big-workout-video.mov" isn't an image. Progress photos can be JPEG, PNG, WebP, HEIC or GIF.* Nothing was uploaded |
+
 **Older private buckets removed (15 Dec 2026):** `training-photos` and `training-videos`
 (from the first version) held only 2 test files and were no longer used. At the user's
 request the files and then both buckets were deleted in the Supabase dashboard, and their
