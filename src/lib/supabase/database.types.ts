@@ -83,6 +83,8 @@ export type Database = {
           workout_id: string;
           workout_name: string;
           workout_notes: string;
+          workout_category: string | null;
+          workout_summary: string;
         };
         Insert: {
           created_at?: string;
@@ -103,6 +105,8 @@ export type Database = {
           workout_id: string;
           workout_name?: string;
           workout_notes?: string;
+          workout_category?: string | null;
+          workout_summary?: string;
         };
         Update: {
           created_at?: string;
@@ -123,6 +127,8 @@ export type Database = {
           workout_id?: string;
           workout_name?: string;
           workout_notes?: string;
+          workout_category?: string | null;
+          workout_summary?: string;
         };
         Relationships: [
           {

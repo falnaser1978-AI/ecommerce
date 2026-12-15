@@ -172,6 +172,28 @@ request the files and then both buckets were deleted in the Supabase dashboard, 
 two storage policies were dropped
 (`supabase/migrations/20261215200000_drop_training_media_policies.sql`).
 
+## Edge Function: AI session summary
+
+- **Columns** (on every set row of a workout, like `workout_name`): `workout_category`
+  (Strength, Hypertrophy, Power, Endurance or Mixed; null = not picked) and
+  `workout_summary` (text, up to 1,000 characters; empty = none). Both are optional.
+- **Function `workout-summary`** (`supabase/functions/workout-summary/index.ts`): gets one
+  workout (exercises, sets, reps, weight in kg, and the user's unit) and asks a **free**
+  OpenRouter model (`google/gemma-4-31b-it:free`, falling back to `z-ai/glm-5.3:free` and
+  `nvidia/nemotron-3.5-lightning:free`) for a category and a 2–3 sentence motivational
+  summary. It reads the key from the `OPENROUTER_API_KEY` secret.
+- **Signed-in users only:** besides Supabase's token check, the function asks Supabase Auth
+  who is calling; the app's public key alone gets 401 "Please sign in to get a summary."
+- **In the app:** each workout has a *Session summary* box with a category menu, a summary
+  box and **✨ Summarize with AI**. While waiting it shows 🤔 "Thinking about your
+  session…". If the AI fails, a polite message says so and the user can still pick the
+  category and write the summary by hand. The browser calls only the Edge Function, never
+  OpenRouter, so the key never reaches the browser.
+- **Checked (15 Dec 2026, localhost):** first try → "The AI sent an empty answer…" with the
+  form still usable; after giving the model more room to answer → summary + "Strength"
+  filled in and saved on Leg day; browser requests went only to `functions/v1/workout-summary`;
+  without sign-in → 401.
+
 ## Edge Function: OpenRouter key check
 
 - **Secret:** the OpenRouter API key is stored as the Edge Function secret

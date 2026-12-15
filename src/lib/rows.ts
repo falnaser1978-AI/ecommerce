@@ -1,12 +1,12 @@
 import type { Database } from "@/lib/supabase/database.types";
-import { Exercise, isUuid, uid, Workout } from "@/lib/gym";
+import { Exercise, isUuid, isWorkoutCategory, uid, Workout } from "@/lib/gym";
 
 export type SetRow = Database["public"]["Tables"]["workout_sets"]["Row"];
 export type SetInsert = Database["public"]["Tables"]["workout_sets"]["Insert"];
 
 /** Columns the app reads back. */
 export const SET_COLUMNS =
-  "id, workout_id, workout_date, workout_name, workout_notes, exercise, exercise_position, set_number, reps, weight, done";
+  "id, workout_id, workout_date, workout_name, workout_notes, workout_category, workout_summary, exercise, exercise_position, set_number, reps, weight, done";
 
 /**
  * One row per set. A workout with no sets (or an exercise with no sets) has no
@@ -24,6 +24,8 @@ export function workoutToRows(w: Workout, userId: string): SetInsert[] {
         workout_date: w.date,
         workout_name: w.name,
         workout_notes: w.notes,
+        workout_category: w.category ?? null,
+        workout_summary: (w.summary ?? "").slice(0, 1000),
         exercise,
         exercise_position: position,
         set_number: i + 1,
@@ -59,6 +61,8 @@ export function rowsToWorkouts(
         name: r.workout_name,
         date: r.workout_date,
         notes: r.workout_notes,
+        category: isWorkoutCategory(r.workout_category) ? r.workout_category : null,
+        summary: r.workout_summary ?? "",
         exercises: [],
       };
       workouts.set(r.workout_id, w);

@@ -17,6 +17,7 @@ import {
   workoutVolume,
 } from "@/lib/gym";
 import TrainingMedia from "./TrainingMedia";
+import WorkoutSummary from "./WorkoutSummary";
 
 type Props = {
   userId: string;
@@ -165,6 +166,8 @@ export default function WorkoutEditor({
           Add exercise
         </button>
       </form>
+
+      <WorkoutSummary workout={workout} unit={unit} onChange={set} />
 
       <TrainingMedia userId={userId} workoutId={workout.id} />
     </div>

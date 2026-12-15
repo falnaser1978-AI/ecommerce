@@ -16,8 +16,19 @@ export type Workout = {
   name: string;
   date: string; // YYYY-MM-DD
   notes: string;
+  /** Optional: picked by hand or suggested by the AI. */
+  category?: WorkoutCategory | null;
+  /** Optional short motivational summary (AI or hand-written). */
+  summary?: string;
   exercises: Exercise[];
 };
+
+export const WORKOUT_CATEGORIES = ["Strength", "Hypertrophy", "Power", "Endurance", "Mixed"] as const;
+export type WorkoutCategory = (typeof WORKOUT_CATEGORIES)[number];
+
+export function isWorkoutCategory(v: unknown): v is WorkoutCategory {
+  return typeof v === "string" && (WORKOUT_CATEGORIES as readonly string[]).includes(v);
+}
 
 export type Unit = "kg" | "lb";
 

@@ -33,6 +33,9 @@ personal records.
     `workout_sets.progress_photo_url`. No delete policy: ask before adding one
     (`src/lib/progressMedia.ts`). The old private
     `training-*` buckets were deleted on 15 Dec 2026.
+  - **AI summary:** Edge Function `workout-summary` calls a free OpenRouter model with the
+    `OPENROUTER_API_KEY` secret and fills `workout_category` / `workout_summary`. The browser
+    calls only the Edge Function. Deploy functions with the Supabase connector (no CLI).
   - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown
     first and typed in; the app always shows both kg and lb. Convert at the edges
     (`toKg`, `kgTo`, `formatBoth` in `src/lib/gym.ts`), never store lb.
