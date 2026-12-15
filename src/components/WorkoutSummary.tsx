@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { isWorkoutCategory, Unit, Workout, WORKOUT_CATEGORIES } from "@/lib/gym";
+import { isWorkoutCategory, Unit, Workout, WorkoutCategory, WORKOUT_CATEGORIES } from "@/lib/gym";
 
 type Props = {
   workout: Workout;
@@ -18,10 +18,14 @@ const input =
  * `workout-summary` (never OpenRouter directly), so the OpenRouter key stays on the server.
  * If the AI fails, nothing is lost: the category and summary are ordinary fields the user
  * can fill in by hand.
+ * The person decides, not the AI: the AI's category and summary arrive as a draft the
+ * person can change, and are saved only when they press "Save" ("Discard" drops them).
  */
 export default function WorkoutSummary({ workout, unit, onChange }: Props) {
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState("");
+  /** The AI's answer, waiting for the person to edit and save (or discard) it. */
+  const [draft, setDraft] = useState<{ category: WorkoutCategory | null; summary: string } | null>(null);
 
   const sets = workout.exercises.reduce((n, ex) => n + ex.sets.length, 0);
 
@@ -53,9 +57,9 @@ export default function WorkoutSummary({ workout, unit, onChange }: Props) {
         }
         throw new Error(reason || "The AI didn't answer.");
       }
-      onChange({
+      setDraft({
         summary: String(data.summary),
-        ...(isWorkoutCategory(data.category) ? { category: data.category } : {}),
+        category: isWorkoutCategory(data.category) ? data.category : (workout.category ?? null),
       });
     } catch (e) {
       setError(
@@ -92,6 +96,65 @@ export default function WorkoutSummary({ workout, unit, onChange }: Props) {
           </span>
           Thinking about your session…
         </p>
+      )}
+
+      {draft && (
+        <div
+          role="region"
+          aria-label="AI suggestion, not saved yet"
+          className="space-y-3 rounded-md border border-ink p-3"
+        >
+          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+            ✨ AI suggestion · change anything, then save
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <label className="flex flex-col gap-1 sm:w-48">
+              <span className="text-xs font-medium text-zinc-500">Suggested category</span>
+              <select
+                className={input}
+                value={draft.category ?? ""}
+                onChange={(e) =>
+                  setDraft({ ...draft, category: isWorkoutCategory(e.target.value) ? e.target.value : null })
+                }
+              >
+                <option value="">Not set</option>
+                {WORKOUT_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-1 flex-col gap-1">
+              <span className="text-xs font-medium text-zinc-500">Suggested summary</span>
+              <textarea
+                className={`${input} min-h-[72px]`}
+                value={draft.summary}
+                maxLength={1000}
+                onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
+              />
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onChange({ category: draft.category, summary: draft.summary });
+                setDraft(null);
+              }}
+              className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-ink hover:bg-ink/80"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setDraft(null)}
+              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
       )}
 
       {error && (

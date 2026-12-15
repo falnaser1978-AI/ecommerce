@@ -166,6 +166,19 @@ buckets**: anyone who has a file's link can view it.
 | A row without a file | ✅ saves fine with `progress_photo_url` = null (tested as the test user in a rolled-back transaction, so the 10 sets stayed 10); 8 of the 10 sets have no photo |
 | A big video (8.3 MB .mov) in the photo field | ✅ refused politely: *Sorry, "big-workout-video.mov" isn't an image. Progress photos can be JPEG, PNG, WebP, HEIC or GIF.* Nothing was uploaded |
 
+**No file, no problem, and a preview first (15 Dec 2026):**
+
+- A set or workout with no photo shows a dashed placeholder tile (camera or video icon)
+  instead of empty space; a photo that fails to load shows a *Photo unavailable* tile instead
+  of a broken picture.
+- Picking a photo (All sets → + Photo) or photos/videos (Progress photos & videos) shows a
+  **preview first**, with the file name and size and "not uploaded yet". **Upload**,
+  **Pick another** (swaps the file) or **Cancel**; with several files, ✕ leaves one out.
+  Wrong type or too big is still refused politely before the preview.
+- Checked on localhost: placeholders in the All sets table and an empty workout; a preview
+  for Squat set 2, *Pick another* swapped it, *Cancel* uploaded nothing (still 2 photo
+  files); a broken image link (set in the browser only) showed *Photo unavailable*.
+
 **Older private buckets removed (15 Dec 2026):** `training-photos` and `training-videos`
 (from the first version) held only 2 test files and were no longer used. At the user's
 request the files and then both buckets were deleted in the Supabase dashboard, and their
@@ -193,6 +206,18 @@ two storage policies were dropped
   form still usable; after giving the model more room to answer → summary + "Strength"
   filled in and saved on Leg day; browser requests went only to `functions/v1/workout-summary`;
   without sign-in → 401.
+
+### Your call, not the AI's
+
+- **Session summary:** the AI's category and summary arrive as a draft (*✨ AI suggestion ·
+  change anything, then save*). Nothing is saved until **Save**; **Discard** drops it.
+- **Today card:** the suggested name, category and description are editable fields; they
+  are saved only when the person presses **Start this workout**.
+- **Checked (15 Dec 2026, localhost):** an AI draft for Push day was edited (category →
+  Hypertrophy) and discarded; the database still had no category or summary for it. The
+  Today card's name, category and description took edits ("My Leg Day", Power, "Heavy
+  squats, my way."), tested with a canned answer in that browser tab because the free
+  OpenRouter limit had been reached; it was dismissed, so nothing was added.
 
 ### Today's suggestion (same function, `mode: "suggest"`)
 

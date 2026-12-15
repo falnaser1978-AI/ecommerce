@@ -5,6 +5,7 @@ import type { SaveStatus } from "@/hooks/useGymStore";
 import { formatBoth, formatDate, Unit } from "@/lib/gym";
 import { MAX_MB, rejectReason, uploadProgressFile } from "@/lib/progressMedia";
 import { createClient } from "@/lib/supabase/client";
+import { FilePreview, fileLabel, MediaPlaceholder, SafeImg } from "./MediaBits";
 
 type SetLine = {
   id: string;
@@ -27,7 +28,9 @@ type SetLine = {
  * Each set is joined to its exercise's personal record (via record_id) to mark the
  * set that holds the record. Reloads after each save so edits show up here too.
  * Each set can have one progress photo: it is uploaded to the public `progress-photos`
- * bucket and its link saved in workout_sets.progress_photo_url.
+ * bucket and its link saved in workout_sets.progress_photo_url. A picked photo is shown
+ * first (Upload / Pick another / Cancel); nothing is uploaded until the person says so.
+ * A set without a photo shows a neat placeholder, and so does a photo that fails to load.
  */
 export default function AllSets({
   userId,
@@ -46,8 +49,11 @@ export default function AllSets({
     text: string;
   } | null>(null);
 
-  /** Uploads a progress photo for one set and saves its link in that set's row. */
-  async function addPhoto(line: SetLine, input: HTMLInputElement) {
+  /** The photo picked for one set, shown as a preview until the person uploads it. */
+  const [pending, setPending] = useState<{ line: SetLine; file: File } | null>(null);
+
+  /** Checks a picked photo and shows it as a preview (nothing is uploaded yet). */
+  function pickPhoto(line: SetLine, input: HTMLInputElement) {
     const file = input.files?.[0];
     input.value = ""; // lets the same file be picked again
     if (!file) return;
@@ -56,6 +62,14 @@ export default function AllSets({
       setPhotoMessage({ ok: false, text: reason });
       return;
     }
+    setPhotoMessage(null);
+    setPending({ line, file });
+  }
+
+  /** Uploads the previewed photo for its set and saves its link in that set's row. */
+  async function uploadPending() {
+    if (!pending) return;
+    const { line, file } = pending;
     setUploadingId(line.id);
     setPhotoMessage(null);
     const supabase = createClient();
@@ -77,6 +91,7 @@ export default function AllSets({
             l.id === line.id ? { ...l, progress_photo_url: url } : l,
           ) ?? ls,
       );
+      setPending(null);
       setPhotoMessage({
         ok: true,
         text: `Progress photo added to ${line.exercise}, set ${line.set_number}.`,
@@ -171,6 +186,60 @@ export default function AllSets({
           {photoMessage.text}
         </p>
       )}
+      {pending && (
+        <div
+          role="region"
+          aria-label="Photo preview"
+          className="mb-3 flex flex-col gap-3 rounded-md border border-ink bg-surface p-3 sm:flex-row sm:items-center"
+        >
+          <FilePreview
+            file={pending.file}
+            kind="photo"
+            className="h-40 w-full rounded-md bg-zinc-100 sm:w-40 dark:bg-zinc-900"
+          />
+          <div className="flex-1 space-y-2">
+            <p className="text-sm">
+              Preview for <strong>{pending.line.exercise}, set {pending.line.set_number}</strong>
+              <span className="block text-xs text-zinc-500">
+                {fileLabel(pending.file)} · not uploaded yet
+              </span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={uploadPending}
+                disabled={!!uploadingId}
+                className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-ink hover:bg-ink/80 disabled:opacity-50"
+              >
+                {uploadingId ? "Uploading…" : "Upload photo"}
+              </button>
+              <label
+                className={`cursor-pointer rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 focus-within:ring-2 focus-within:ring-ink/40 dark:border-zinc-700 dark:hover:bg-zinc-800 ${
+                  uploadingId ? "pointer-events-none opacity-50" : ""
+                }`}
+              >
+                Pick another
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  disabled={!!uploadingId}
+                  onChange={(e) => pickPhoto(pending.line, e.currentTarget)}
+                  aria-label={`Pick another progress photo for ${pending.line.exercise}, set ${pending.line.set_number}`}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => setPending(null)}
+                disabled={!!uploadingId}
+                className="rounded-md px-3 py-1.5 text-sm text-zinc-500 hover:underline disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-md border border-line bg-surface">
         <table className="w-full text-sm">
           <thead className="bg-zinc-50 text-xs text-zinc-500 dark:bg-zinc-900">
@@ -233,28 +302,34 @@ export default function AllSets({
                       rel="noreferrer"
                       className="inline-block"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <SafeImg
                         src={l.progress_photo_url}
                         alt={`Progress photo: ${l.exercise}, set ${l.set_number}`}
                         className="h-10 w-10 rounded object-cover"
-                        loading="lazy"
+                        compact
                       />
                     </a>
+                  ) : pending?.line.id === l.id ? (
+                    <FilePreview
+                      file={pending.file}
+                      kind="photo"
+                      className="mx-auto h-10 w-10 rounded ring-2 ring-ink"
+                    />
                   ) : (
                     <label
                       title="Add a progress photo (images only, up to 5 MB)"
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-md border border-line px-2 py-1 text-xs font-medium hover:border-ink focus-within:ring-2 focus-within:ring-ink/40 ${
+                      className={`inline-flex cursor-pointer items-center gap-2 rounded-md hover:text-ink focus-within:ring-2 focus-within:ring-ink/40 ${
                         uploadingId ? "pointer-events-none opacity-50" : ""
                       }`}
                     >
-                      {uploadingId === l.id ? "Uploading…" : "+ Photo"}
+                      <MediaPlaceholder label="No photo yet" className="h-10 w-10" compact />
+                      <span className="text-xs font-medium">+ Photo</span>
                       <input
                         type="file"
                         accept="image/*"
                         className="sr-only"
                         disabled={!!uploadingId}
-                        onChange={(e) => addPhoto(l, e.currentTarget)}
+                        onChange={(e) => pickPhoto(l, e.currentTarget)}
                         aria-label={`Add a progress photo to ${l.exercise}, set ${l.set_number}`}
                       />
                     </label>

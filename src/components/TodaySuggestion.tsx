@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   formatBoth,
   isWorkoutCategory,
+  WORKOUT_CATEGORIES,
   today,
   uid,
   Unit,
@@ -19,6 +20,9 @@ type Suggestion = {
   exercises: { name: string; sets: { reps: number; weight: number }[] }[];
 };
 
+const field =
+  "w-full rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-ink/15 dark:border-zinc-700 dark:bg-zinc-900";
+
 type Props = {
   /** The user's workouts, newest first. */
   workouts: Workout[];
@@ -30,7 +34,8 @@ type Props = {
 /**
  * "Suggest today's workout": asks our Supabase Edge Function (never OpenRouter directly)
  * for a workout based on the user's recent sessions, with a short motivational summary.
- * Nothing is saved until the user presses "Start this workout".
+ * Nothing is saved until the user presses "Start this workout". The person decides, not
+ * the AI: they can change the suggested name, category and description first.
  */
 export default function TodaySuggestion({ workouts, unit, onStart }: Props) {
   const [thinking, setThinking] = useState(false);
@@ -83,7 +88,7 @@ export default function TodaySuggestion({ workouts, unit, onStart }: Props) {
     if (!suggestion) return;
     onStart({
       id: uid(),
-      name: suggestion.name,
+      name: suggestion.name.trim() || "Today's workout",
       date: today(),
       notes: "",
       category: suggestion.category,
@@ -142,15 +147,47 @@ export default function TodaySuggestion({ workouts, unit, onStart }: Props) {
 
       {suggestion && !thinking && (
         <div className="space-y-2">
-          <div>
-            <div className="font-display text-xl uppercase tracking-wide">{suggestion.name}</div>
-            {suggestion.category && (
-              <span className="inline-block rounded border border-line px-1.5 text-[11px] uppercase tracking-wide text-zinc-500">
-                {suggestion.category}
-              </span>
-            )}
-          </div>
-          {suggestion.summary && <p className="text-sm">{suggestion.summary}</p>}
+          <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+            Change anything before you start
+          </p>
+          <label className="block space-y-0.5">
+            <span className="text-xs font-medium text-zinc-500">Name</span>
+            <input
+              className={`${field} font-display text-base uppercase tracking-wide`}
+              value={suggestion.name}
+              maxLength={60}
+              onChange={(e) => setSuggestion({ ...suggestion, name: e.target.value })}
+            />
+          </label>
+          <label className="block space-y-0.5">
+            <span className="text-xs font-medium text-zinc-500">Category</span>
+            <select
+              className={field}
+              value={suggestion.category ?? ""}
+              onChange={(e) =>
+                setSuggestion({
+                  ...suggestion,
+                  category: isWorkoutCategory(e.target.value) ? e.target.value : null,
+                })
+              }
+            >
+              <option value="">Not set</option>
+              {WORKOUT_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-0.5">
+            <span className="text-xs font-medium text-zinc-500">Description</span>
+            <textarea
+              className={`${field} min-h-[84px]`}
+              value={suggestion.summary}
+              maxLength={1000}
+              onChange={(e) => setSuggestion({ ...suggestion, summary: e.target.value })}
+            />
+          </label>
           <ul className="space-y-1 text-xs text-zinc-500">
             {suggestion.exercises.map((ex, i) => (
               <li key={i}>

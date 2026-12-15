@@ -9,11 +9,21 @@ import {
   uploadProgressFile,
 } from "@/lib/progressMedia";
 import { createClient } from "@/lib/supabase/client";
+import {
+  CameraIcon,
+  FilePreview,
+  fileLabel,
+  MediaPlaceholder,
+  SafeImg,
+  VideoIcon,
+} from "./MediaBits";
 
 /**
  * Progress photos and videos for one workout, in the public `progress-photos` and
  * `progress-videos` buckets at <user id>/<workout id>/progress-<kind>-<time>.<ext>.
  * Anyone with a file's link can view it; nobody can delete files from the website.
+ * Picked files are previewed first (Upload / Pick another / Cancel): nothing is uploaded
+ * until the person says so. No files, or a file that fails to load, shows a placeholder.
  */
 type MediaItem = { kind: MediaKind; path: string; name: string; url: string };
 
@@ -85,22 +95,33 @@ export default function TrainingMedia({
     load();
   }, [load]);
 
-  /** Uploads the files picked with the photo or the video button (`expected`). */
-  async function upload(input: HTMLInputElement, expected: MediaKind) {
+  /** Files picked with the photo or video button, previewed until the person uploads them. */
+  const [pending, setPending] = useState<{ kind: MediaKind; files: File[] } | null>(null);
+
+  /** Checks the picked files and shows the good ones as previews (nothing uploaded yet). */
+  function pick(input: HTMLInputElement, expected: MediaKind) {
     const files = Array.from(input.files ?? []);
     input.value = ""; // lets the same file be picked again
     if (files.length === 0) return;
+    const problems: string[] = [];
+    const ok = files.filter((file) => {
+      const reason = rejectReason(file, expected);
+      if (reason) problems.push(reason);
+      return !reason;
+    });
+    setErrors(problems);
+    setPending(ok.length ? { kind: expected, files: ok } : null);
+  }
+
+  /** Uploads the previewed files. */
+  async function uploadPending() {
+    if (!pending) return;
     const supabase = createClient();
     const problems: string[] = [];
-    for (const file of files) {
-      const reason = rejectReason(file, expected);
-      if (reason) {
-        problems.push(reason);
-        continue;
-      }
+    for (const file of pending.files) {
       setUploading(file.name);
       try {
-        await uploadProgressFile(supabase, folder, file, expected);
+        await uploadProgressFile(supabase, folder, file, pending.kind);
       } catch (e) {
         problems.push(
           `Sorry, "${file.name}" couldn't be uploaded: ${(e as Error).message}`,
@@ -109,7 +130,16 @@ export default function TrainingMedia({
     }
     setUploading(null);
     setErrors(problems);
+    setPending(null);
     await load();
+  }
+
+  function removePending(file: File) {
+    setPending((p) => {
+      if (!p) return p;
+      const files = p.files.filter((f) => f !== file);
+      return files.length ? { ...p, files } : null;
+    });
   }
 
   const photos = items.filter((i) => i.kind === "photo");
@@ -131,12 +161,12 @@ export default function TrainingMedia({
           <UploadButton
             kind="photo"
             disabled={!!uploading}
-            onPick={(input) => upload(input, "photo")}
+            onPick={(input) => pick(input, "photo")}
           />
           <UploadButton
             kind="video"
             disabled={!!uploading}
-            onPick={(input) => upload(input, "video")}
+            onPick={(input) => pick(input, "video")}
           />
         </div>
       </div>
@@ -157,12 +187,88 @@ export default function TrainingMedia({
         </ul>
       )}
 
+      {pending && (
+        <div
+          role="region"
+          aria-label={`${pending.kind === "photo" ? "Photo" : "Video"} preview`}
+          className="mt-3 space-y-3 rounded-md border border-ink p-3"
+        >
+          <p className="text-sm">
+            Preview: {pending.files.length} progress{" "}
+            {pending.kind}
+            {pending.files.length === 1 ? "" : "s"}, not uploaded yet.
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {pending.files.map((f) => (
+              <figure key={`${f.name}-${f.size}-${f.lastModified}`} className="relative">
+                <FilePreview
+                  file={f}
+                  kind={pending.kind}
+                  className="aspect-square w-full rounded-md bg-zinc-100 dark:bg-zinc-900"
+                />
+                <figcaption className="mt-1 truncate text-xs text-zinc-500" title={fileLabel(f)}>
+                  {fileLabel(f)}
+                </figcaption>
+                {pending.files.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removePending(f)}
+                    disabled={!!uploading}
+                    className="absolute right-1 top-1 rounded bg-black/60 px-1.5 text-xs text-white hover:bg-black/80"
+                    aria-label={`Leave out ${f.name}`}
+                  >
+                    ✕
+                  </button>
+                )}
+              </figure>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={uploadPending}
+              disabled={!!uploading}
+              className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-ink hover:bg-ink/80 disabled:opacity-50"
+            >
+              {uploading
+                ? `Uploading ${uploading}…`
+                : `Upload ${pending.files.length === 1 ? pending.kind : `${pending.files.length} ${pending.kind}s`}`}
+            </button>
+            <label
+              className={`cursor-pointer rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 focus-within:ring-2 focus-within:ring-ink/40 dark:border-zinc-700 dark:hover:bg-zinc-800 ${
+                uploading ? "pointer-events-none opacity-50" : ""
+              }`}
+            >
+              Pick another
+              <input
+                type="file"
+                accept={pending.kind === "photo" ? "image/*" : "video/*"}
+                multiple
+                className="sr-only"
+                disabled={!!uploading}
+                onChange={(e) => pick(e.currentTarget, pending.kind)}
+                aria-label={`Pick other progress ${pending.kind}s`}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setPending(null)}
+              disabled={!!uploading}
+              className="rounded-md px-3 py-1.5 text-sm text-zinc-500 hover:underline disabled:opacity-50"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <p className="mt-3 text-sm text-zinc-500">Loading…</p>
       ) : items.length === 0 ? (
-        <p className="mt-3 text-sm text-zinc-500">
-          No progress photos or videos for this workout yet.
-        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <MediaPlaceholder kind="photo" label="No progress photos yet" className="aspect-square w-full" />
+          <MediaPlaceholder kind="video" label="No progress videos yet" className="aspect-square w-full" />
+        </div>
       ) : (
         <div className="mt-3 space-y-3">
           {photos.length > 0 && (
@@ -175,13 +281,10 @@ export default function TrainingMedia({
                   rel="noreferrer"
                   title={p.name}
                 >
-                  {/* Storage links aren't set up as next/image domains; a plain img is enough here. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <SafeImg
                     src={p.url}
                     alt={p.name}
                     className="aspect-square w-full rounded-md object-cover"
-                    loading="lazy"
                   />
                 </a>
               ))}
@@ -237,41 +340,5 @@ function UploadButton({
         aria-label={label}
       />
     </label>
-  );
-}
-
-function CameraIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" />
-      <circle cx="12" cy="13" r="4" />
-    </svg>
-  );
-}
-
-function VideoIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="2" y="6" width="14" height="12" rx="2" />
-      <path d="M16 10l6-3v10l-6-3z" />
-    </svg>
   );
 }
