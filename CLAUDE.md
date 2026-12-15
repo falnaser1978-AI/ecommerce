@@ -45,5 +45,6 @@ personal records.
 - **Hosting:** Vercel. Pushes to `main` on GitHub (`falnaser1978-AI/ecommerce`) deploy to
   https://ecommerce-two-phi-25.vercel.app.
 - **Test account:** `repforge-test@example.com`, credentials in `.env.test.local`. Its
-  10 sets (Push day, Leg day, Pull day, week of 7 Dec 2026) are kept on purpose. A backup
+  19 sets are kept on purpose: Push day, Leg day, Pull day (week of 7 Dec 2026, 10 sets)
+  and the AI-suggested Push Day Return (15 Dec 2026, 9 sets). A backup
   of the earlier 8 rows is in `supabase/backup/`.

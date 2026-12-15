@@ -205,6 +205,11 @@ two storage policies were dropped
   **Dismiss** hides it.
 - While waiting: 🤔 "Planning today's workout…". If the AI fails: a polite message and
   "You can still start a new workout yourself."
+- **Checked live (15 Dec 2026):** on the live site the AI suggested "Push Day Return"
+  (bench press 8/6/4 reps at 305/328/339 lb, overhead press 3 × 8 at 192 lb, dips 3 × 10),
+  Strength. *Start this workout* added it for 15 Dec (9 sets, category and summary filled
+  in), and *Summarize with AI* then replaced the plan text with a recap of the session.
+  The test account now has 4 workouts and 19 sets; nothing was deleted.
 - **Free models are busy:** the function tries `gemma-4-31b`, `gemma-4-26b`, `glm-5.3`,
   `muse-ember-1.1` and `nemotron-3.5-lightning` (all `:free`) in turn, 15 s each, about 50 s
   at most, and caps the model's thinking so it leaves room for the answer. Seen on
