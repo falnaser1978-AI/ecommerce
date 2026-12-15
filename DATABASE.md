@@ -181,6 +181,11 @@ buckets**: anyone who has a file's link can view it.
 - **Check 1, a row with no file (15 Dec 2026):** All sets has 19 sets: the 17 with no file
   each show the dashed camera tile and *+ Photo*; the 2 with photos (Deadlift set 1, Squat
   set 3) load (200 px and 320 px wide); no broken pictures.
+- **Check 3, preview and swap (15 Dec 2026, localhost):** picking checklist-photo.png
+  (1 KB) for Leg day, Squat set 1 showed it in the preview and as a ringed thumbnail;
+  nothing reached the bucket. *Pick another* swapped it for second-photo.png (45 KB), and
+  **Upload photo** stored only that one: 1 new file, 46,321 bytes, and its link in that
+  set's `progress_photo_url`. The bucket now has 4 files (3 on sets, 1 on a workout).
 
 **Older private buckets removed (15 Dec 2026):** `training-photos` and `training-videos`
 (from the first version) held only 2 test files and were no longer used. At the user's
