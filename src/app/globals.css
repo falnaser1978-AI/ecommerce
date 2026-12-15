@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
-/* RepForge is always dark: `dark:` styles follow the `dark` class on <html>
-   (set in layout.tsx), not the device's light/dark setting. */
-@custom-variant dark (&:where(.dark, .dark *));
+/* RepForge follows the device's light/dark setting (prefers-color-scheme).
+   Tailwind's `dark:` styles use the same setting by default. */
 
 :root {
-  --background: #0a0a0a;
-  --foreground: #ededed;
-  color-scheme: dark;
+  --background: #ffffff;
+  --foreground: #171717;
+  /* Lets the browser draw inputs, the date picker and scrollbars in the matching theme. */
+  color-scheme: light dark;
 }
 
 @theme inline {
@@ -15,6 +15,13 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
 }
 
 body {
