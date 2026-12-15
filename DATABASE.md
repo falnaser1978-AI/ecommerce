@@ -194,6 +194,23 @@ two storage policies were dropped
   filled in and saved on Leg day; browser requests went only to `functions/v1/workout-summary`;
   without sign-in → 401.
 
+### Today's suggestion (same function, `mode: "suggest"`)
+
+- The **Today** card under *+ New workout* has **✨ Suggest with AI**. The app sends the
+  user's last 6 workouts (exercises, sets, reps, weight), today's date and their unit; the AI
+  plans one workout for today (3–5 exercises, 2–4 sets each, a small progression on recent
+  lifts) with a category and a 2-sentence motivational summary.
+- Nothing is saved until the user presses **Start this workout**: that adds it as today's
+  workout with the category and summary already filled in. **↻ Another idea** asks again,
+  **Dismiss** hides it.
+- While waiting: 🤔 "Planning today's workout…". If the AI fails: a polite message and
+  "You can still start a new workout yourself."
+- **Free models are busy:** the function tries `gemma-4-31b`, `gemma-4-26b`, `glm-5.3`,
+  `muse-ember-1.1` and `nemotron-3.5-lightning` (all `:free`) in turn, 15 s each, about 50 s
+  at most, and caps the model's thinking so it leaves room for the answer. Seen on
+  15 Dec 2026: 429 "too many requests" from some models, one timeout, and one empty answer
+  when a model spent all its tokens thinking.
+
 ## Edge Function: OpenRouter key check
 
 - **Secret:** the OpenRouter API key is stored as the Edge Function secret

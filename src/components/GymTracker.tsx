@@ -22,6 +22,7 @@ import { withUuids } from "@/lib/rows";
 import AllSets from "./AllSets";
 import AuthScreen from "./AuthScreen";
 import Logo from "./Logo";
+import TodaySuggestion from "./TodaySuggestion";
 import WorkoutEditor from "./WorkoutEditor";
 
 /** Shows the sign-in screen until there is a session, then the tracker. */
@@ -266,6 +267,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
             >
               + New workout
             </button>
+            <TodaySuggestion workouts={workouts} unit={data.unit} onStart={addWorkout} />
             {workouts.length === 0 && (
               <p className="rounded-lg border border-dashed border-zinc-300 p-4 text-sm text-zinc-500 dark:border-zinc-700">
                 No workouts yet. Start one, add exercises, then log your sets.
