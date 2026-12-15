@@ -70,6 +70,7 @@ export type Database = {
           exercise: string;
           exercise_position: number;
           form_video_path: string | null;
+          progress_photo_url: string | null;
           id: string;
           record_id: string;
           reps: number;
@@ -89,6 +90,7 @@ export type Database = {
           exercise: string;
           exercise_position?: number;
           form_video_path?: string | null;
+          progress_photo_url?: string | null;
           id?: string;
           record_id?: string;
           reps: number;
@@ -108,6 +110,7 @@ export type Database = {
           exercise?: string;
           exercise_position?: number;
           form_video_path?: string | null;
+          progress_photo_url?: string | null;
           id?: string;
           record_id?: string;
           reps?: number;

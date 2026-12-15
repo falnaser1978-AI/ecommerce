@@ -27,9 +27,11 @@ personal records.
   - `personal_records`: best set per exercise, kept up to date by triggers on `workout_sets`.
     Every set points to its exercise's record.
   - `profiles`: each user's chosen unit (kg or lb).
-  - **Storage:** private buckets `training-photos` (10 MB) and `training-videos` (50 MB), files
-    at `<user id>/<workout id>/<time>-<name>`; users can upload and see only their own folder.
-    No delete policy: ask before adding one (`src/components/TrainingMedia.tsx`).
+  - **Storage:** public buckets `progress-photos` (images, 5 MB, anyone can add) and
+    `progress-videos` (videos, 50 MB, signed-in users, own folder). Files are named
+    `progress-photo-<time>.<ext>` / `progress-video-<time>.<ext>`. A set's photo link is in
+    `workout_sets.progress_photo_url`. No delete policy: ask before adding one
+    (`src/lib/progressMedia.ts`). The old private `training-*` buckets are unused but kept.
   - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown
     first and typed in; the app always shows both kg and lb. Convert at the edges
     (`toKg`, `kgTo`, `formatBoth` in `src/lib/gym.ts`), never store lb.

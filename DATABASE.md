@@ -31,6 +31,7 @@ that holds it.
 | `rpe` | smallint (whole number), 1–10 | **How it felt**: rate of perceived exertion, 1 = easy, 10 = nothing left |
 | `record_id` | uuid → `personal_records.id`, required | **The link**: the personal record for this set's exercise |
 | `form_video_path` | text, optional | **Planned file**: a form-check video for this set (see below). Empty for now |
+| `progress_photo_url` | text, optional | Link to this set's **progress photo** in the public `progress-photos` bucket. Most sets have none (null); when set it must be an `https://` link |
 
 Indexes on `(user_id, workout_date)` and `(user_id, lower(exercise))` keep filtering by
 date and exercise fast. A small extra table, `profiles`, stores each user's chosen unit.
@@ -125,30 +126,38 @@ The file this project would keep with each row is a **short form-check video** o
 - Still to build: linking one video to one set through `form_video_path`. The buckets and
   upload button below now exist per workout.
 
-## Training photos and videos (Supabase Storage)
+## Progress photos and videos (Supabase Storage)
 
-Each workout has a **Photos & videos** section where users upload pictures and clips of their
-training. The files are kept in **two separate private buckets**:
+Users can add **progress photos** and **progress videos**. They are kept in **two public
+buckets**: anyone who has a file's link can view it.
 
-| bucket | holds | max size | file types |
-|---|---|---|---|
-| `training-photos` | photos | 10 MB | JPEG, PNG, WebP, HEIC/HEIF, GIF |
-| `training-videos` | videos | 50 MB | MP4, MOV (QuickTime), WebM |
+| bucket | holds | max size | file types | who can add |
+|---|---|---|---|---|
+| `progress-photos` | images | 5 MB | JPEG, PNG, WebP, HEIC/HEIF, GIF | **anyone** (signed in or not) |
+| `progress-videos` | videos | 50 MB | MP4, MOV (QuickTime), WebM | signed-in users, own folder only |
 
-- **Where a file goes:** the app looks at the file type: images go to `training-photos`,
-  videos to `training-videos`. Anything else is refused.
-- **Path:** `<user id>/<workout id>/<upload time>-<file name>`, e.g.
-  `322886b9-…/1f0c…/1734271234567-front-squat.mp4`.
-- **Who can see them:** both buckets are **private**. Storage rules (policies on
-  `storage.objects`) let a signed-in user upload to, and see, only the folder named after their
-  own user id. Other users and signed-out visitors see nothing. The app shows files through
-  links that expire after an hour.
-- **No delete or replace yet:** there is no delete or update rule, so files can't be removed or
-  overwritten through the app. (Removing a file would need a new rule; ask first.)
-- Created by `supabase/migrations/20261215140000_training_media_buckets.sql`.
-- **Checked (15 Dec 2026):** a test user could upload to their own folder in both buckets;
-  uploading into another user's folder or outside any user folder was blocked; a second
-  user and a signed-out visitor saw 0 files. The test was rolled back, so nothing was left.
+- **Nobody can delete or replace files from the website:** there is no delete or update rule.
+- **File names:** every upload is renamed to `progress-photo-<upload time>.<ext>` or
+  `progress-video-<upload time>.<ext>`, e.g. `progress-photo-1797346946853.jpg`.
+- **Two places in the app use them:**
+  1. **All sets tab:** each set has a **+ Photo** button. The picked image goes to
+     `progress-photos` at `<user id>/sets/<set id>/progress-photo-….jpg`, its public link is
+     saved in that set's `progress_photo_url`, and the picture shows in the table.
+  2. **Each workout:** a **Progress photos & videos** section with **Progress photo** and
+     **Progress video** buttons, files at `<user id>/<workout id>/progress-….`.
+- **Images only, up to 5 MB**, for photos: anything else gets a polite message, e.g.
+  *Sorry, "notes.pdf" isn't an image. Progress photos can be JPEG, PNG, WebP, HEIC or GIF.*
+  The bucket enforces the same limits, so a file that skips the app's check is still refused.
+- **Listing:** signed-in users can list only their own folder (the workout gallery needs it).
+- Created by `supabase/migrations/20261215190000_public_progress_buckets_and_photo_link.sql`.
+- **Checked (15 Dec 2026):** a signed-out visitor could add a photo but not a video, and
+  couldn't delete; a signed-in user could add a video to their own folder but not another
+  user's, and couldn't rename or delete files; a non-`https` link in `progress_photo_url` was
+  rejected. The test was rolled back, so nothing was left.
+
+**Older private buckets:** `training-photos` and `training-videos` (from the first version)
+are still there with their 2 test files, but the app no longer uses them. They were not
+deleted; ask before removing them.
 
 ## The SQL, in simple words
 
@@ -209,6 +218,12 @@ Barbell row) are each the record, at 100%.
 8–9. That's a useful guide for picking warm-up and working weights.
 
 ## Security check (Supabase security advisor, 13 Dec 2026)
+
+> **Added 15 Dec 2026, chosen on purpose for now:** the `progress-photos` bucket lets
+> **anyone, even signed-out visitors, add images**, and both progress buckets are public, so
+> anyone with a link can view a file. Someone could fill the bucket with unwanted images (up to
+> 5 MB each); nobody can delete them from the website. Tighten this to signed-in users before
+> real people use the app.
 
 Supabase's security advisor gave 3 warnings (checked twice on 13 Dec, same result both times).
 In my own words:

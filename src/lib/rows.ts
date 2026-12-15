@@ -40,7 +40,7 @@ export function workoutToRows(w: Workout, userId: string): SetInsert[] {
 export function rowsToWorkouts(
   rows: Omit<
     SetRow,
-    "created_at" | "updated_at" | "user_id" | "rpe" | "record_id" | "form_video_path"
+    "created_at" | "updated_at" | "user_id" | "rpe" | "record_id" | "form_video_path" | "progress_photo_url"
   >[],
 ): Workout[] {
   const sorted = [...rows].sort(

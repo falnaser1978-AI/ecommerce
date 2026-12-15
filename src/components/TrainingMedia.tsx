@@ -1,54 +1,53 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  MAX_MB,
+  MediaKind,
+  PROGRESS_BUCKET,
+  rejectReason,
+  uploadProgressFile,
+} from "@/lib/progressMedia";
 import { createClient } from "@/lib/supabase/client";
 
 /**
- * Training photos and videos for one workout. Photos go to the `training-photos` bucket and
- * videos to `training-videos`, both private, at <user id>/<workout id>/<time>-<file name>.
- * Storage policies only let a user upload and see files in their own user id folder.
+ * Progress photos and videos for one workout, in the public `progress-photos` and
+ * `progress-videos` buckets at <user id>/<workout id>/progress-<kind>-<time>.<ext>.
+ * Anyone with a file's link can view it; nobody can delete files from the website.
  */
-export const PHOTO_BUCKET = "training-photos";
-export const VIDEO_BUCKET = "training-videos";
-const PHOTO_MAX_MB = 10;
-const VIDEO_MAX_MB = 50;
-/** How long a link to a private file works before the page asks for a new one. */
-const LINK_SECONDS = 60 * 60;
+type MediaItem = { kind: MediaKind; path: string; name: string; url: string };
 
-type Kind = "photo" | "video";
-type MediaItem = { kind: Kind; path: string; name: string; url: string };
-
-function kindOf(file: File): Kind | null {
-  if (file.type.startsWith("image/")) return "photo";
-  if (file.type.startsWith("video/")) return "video";
-  return null;
-}
-
-/** A storage-safe file name: letters, digits, dot, dash and underscore only. */
-function safeName(name: string): string {
-  const cleaned = name.normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/-+/g, "-");
-  return cleaned.slice(-80) || "file";
-}
-
-/** "1734271234567-front-squat.mp4" → "front-squat.mp4" */
+/** "progress-photo-1734271234567.jpg" → "Progress photo · 15 Dec 2026, 14:20" */
 function displayName(file: string): string {
-  return file.replace(/^\d+-/, "");
+  const m = file.match(/^progress-(photo|video)-(\d{13})\./);
+  if (!m) return file.replace(/^\d+-/, "");
+  const when = new Date(Number(m[2])).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  return `Progress ${m[1]} · ${when}`;
 }
 
-async function listBucket(bucket: string, folder: string, kind: Kind): Promise<MediaItem[]> {
-  const supabase = createClient();
-  const { data, error } = await supabase.storage
-    .from(bucket)
-    .list(folder, { sortBy: { column: "created_at", order: "asc" } });
+async function listBucket(
+  folder: string,
+  kind: MediaKind,
+): Promise<MediaItem[]> {
+  const bucket = createClient().storage.from(PROGRESS_BUCKET[kind]);
+  const { data, error } = await bucket.list(folder, {
+    sortBy: { column: "created_at", order: "asc" },
+  });
   if (error) throw error;
-  const files = (data ?? []).filter((f) => f.id); // folders have no id
-  if (files.length === 0) return [];
-  const paths = files.map((f) => `${folder}/${f.name}`);
-  const signed = await supabase.storage.from(bucket).createSignedUrls(paths, LINK_SECONDS);
-  if (signed.error) throw signed.error;
-  return signed.data.flatMap((s, i) =>
-    s.signedUrl ? [{ kind, path: paths[i], name: displayName(files[i].name), url: s.signedUrl }] : [],
-  );
+  return (data ?? [])
+    .filter((f) => f.id) // folders have no id
+    .map((f) => {
+      const path = `${folder}/${f.name}`;
+      return {
+        kind,
+        path,
+        name: displayName(f.name),
+        url: bucket.getPublicUrl(path).data.publicUrl,
+      };
+    });
 }
 
 export default function TrainingMedia({
@@ -67,12 +66,14 @@ export default function TrainingMedia({
   const load = useCallback(async () => {
     try {
       const [photos, videos] = await Promise.all([
-        listBucket(PHOTO_BUCKET, folder, "photo"),
-        listBucket(VIDEO_BUCKET, folder, "video"),
+        listBucket(folder, "photo"),
+        listBucket(folder, "video"),
       ]);
       setItems([...photos, ...videos]);
     } catch (e) {
-      setErrors([`Couldn't load photos and videos: ${(e as Error).message}`]);
+      setErrors([
+        `Couldn't load progress photos and videos: ${(e as Error).message}`,
+      ]);
     } finally {
       setLoading(false);
     }
@@ -85,34 +86,26 @@ export default function TrainingMedia({
   }, [load]);
 
   /** Uploads the files picked with the photo or the video button (`expected`). */
-  async function upload(input: HTMLInputElement, expected: Kind) {
+  async function upload(input: HTMLInputElement, expected: MediaKind) {
     const files = Array.from(input.files ?? []);
     input.value = ""; // lets the same file be picked again
     if (files.length === 0) return;
     const supabase = createClient();
     const problems: string[] = [];
     for (const file of files) {
-      const kind = kindOf(file);
-      if (kind !== expected) {
-        problems.push(
-          expected === "photo"
-            ? `${file.name}: not a photo. Use the video button for videos.`
-            : `${file.name}: not a video. Use the photo button for photos.`,
-        );
-        continue;
-      }
-      const maxMb = kind === "photo" ? PHOTO_MAX_MB : VIDEO_MAX_MB;
-      if (file.size > maxMb * 1024 * 1024) {
-        problems.push(`${file.name}: ${kind}s can be up to ${maxMb} MB.`);
+      const reason = rejectReason(file, expected);
+      if (reason) {
+        problems.push(reason);
         continue;
       }
       setUploading(file.name);
-      const bucket = kind === "photo" ? PHOTO_BUCKET : VIDEO_BUCKET;
-      const path = `${folder}/${Date.now()}-${safeName(file.name)}`;
-      const { error } = await supabase.storage
-        .from(bucket)
-        .upload(path, file, { contentType: file.type, upsert: false });
-      if (error) problems.push(`${file.name}: ${error.message}`);
+      try {
+        await uploadProgressFile(supabase, folder, file, expected);
+      } catch (e) {
+        problems.push(
+          `Sorry, "${file.name}" couldn't be uploaded: ${(e as Error).message}`,
+        );
+      }
     }
     setUploading(null);
     setErrors(problems);
@@ -126,9 +119,12 @@ export default function TrainingMedia({
     <section className="rounded-md border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-xl uppercase tracking-wide">Photos &amp; videos</h3>
+          <h3 className="font-display text-xl uppercase tracking-wide">
+            Progress photos &amp; videos
+          </h3>
           <p className="text-xs text-zinc-500">
-            Private to you. Photos up to {PHOTO_MAX_MB} MB, videos up to {VIDEO_MAX_MB} MB.
+            Public: anyone with a link can view. Photos up to {MAX_MB.photo} MB,
+            videos up to {MAX_MB.video} MB.
           </p>
         </div>
         <div className="flex gap-2">
@@ -151,7 +147,10 @@ export default function TrainingMedia({
         </p>
       )}
       {errors.length > 0 && (
-        <ul className="mt-2 space-y-1 text-sm text-red-600 dark:text-red-400" role="alert">
+        <ul
+          className="mt-2 space-y-1 text-sm text-red-600 dark:text-red-400"
+          role="alert"
+        >
           {errors.map((e) => (
             <li key={e}>{e}</li>
           ))}
@@ -161,14 +160,22 @@ export default function TrainingMedia({
       {loading ? (
         <p className="mt-3 text-sm text-zinc-500">Loading…</p>
       ) : items.length === 0 ? (
-        <p className="mt-3 text-sm text-zinc-500">No photos or videos for this workout yet.</p>
+        <p className="mt-3 text-sm text-zinc-500">
+          No progress photos or videos for this workout yet.
+        </p>
       ) : (
         <div className="mt-3 space-y-3">
           {photos.length > 0 && (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {photos.map((p) => (
-                <a key={p.path} href={p.url} target="_blank" rel="noreferrer" title={p.name}>
-                  {/* Signed links to private files change every hour, so next/image can't cache them. */}
+                <a
+                  key={p.path}
+                  href={p.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={p.name}
+                >
+                  {/* Storage links aren't set up as next/image domains; a plain img is enough here. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={p.url}
@@ -182,8 +189,15 @@ export default function TrainingMedia({
           )}
           {videos.map((v) => (
             <figure key={v.path}>
-              <video src={v.url} controls preload="metadata" className="max-h-[60vh] w-full rounded-md bg-black object-contain" />
-              <figcaption className="mt-1 text-xs text-zinc-500">{v.name}</figcaption>
+              <video
+                src={v.url}
+                controls
+                preload="metadata"
+                className="max-h-[60vh] w-full rounded-md bg-black object-contain"
+              />
+              <figcaption className="mt-1 text-xs text-zinc-500">
+                {v.name}
+              </figcaption>
             </figure>
           ))}
         </div>
@@ -198,11 +212,12 @@ function UploadButton({
   disabled,
   onPick,
 }: {
-  kind: Kind;
+  kind: MediaKind;
   disabled: boolean;
   onPick: (input: HTMLInputElement) => void;
 }) {
-  const label = kind === "photo" ? "Upload photos" : "Upload videos";
+  const label =
+    kind === "photo" ? "Upload progress photos" : "Upload progress videos";
   return (
     <label
       title={label}
@@ -211,7 +226,7 @@ function UploadButton({
       }`}
     >
       {kind === "photo" ? <CameraIcon /> : <VideoIcon />}
-      <span>{kind === "photo" ? "Photo" : "Video"}</span>
+      <span>{kind === "photo" ? "Progress photo" : "Progress video"}</span>
       <input
         type="file"
         accept={kind === "photo" ? "image/*" : "video/*"}
@@ -227,7 +242,16 @@ function UploadButton({
 
 function CameraIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" />
       <circle cx="12" cy="13" r="4" />
     </svg>
@@ -236,7 +260,16 @@ function CameraIcon() {
 
 function VideoIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <rect x="2" y="6" width="14" height="12" rx="2" />
       <path d="M16 10l6-3v10l-6-3z" />
     </svg>

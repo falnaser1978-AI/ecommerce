@@ -256,7 +256,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
       ) : !loaded ? (
         <p className="text-sm text-zinc-500">Loading your workouts…</p>
       ) : view === "sets" ? (
-        <AllSets unit={data.unit} status={status} />
+        <AllSets userId={userId} unit={data.unit} status={status} />
       ) : (
         <div className="grid gap-6 md:grid-cols-[280px_1fr]">
           <aside className={`space-y-3 ${selected ? "hidden md:block" : ""}`}>
