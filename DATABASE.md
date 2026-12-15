@@ -172,6 +172,19 @@ request the files and then both buckets were deleted in the Supabase dashboard, 
 two storage policies were dropped
 (`supabase/migrations/20261215200000_drop_training_media_policies.sql`).
 
+## Edge Function: OpenRouter key check
+
+- **Secret:** the OpenRouter API key is stored as the Edge Function secret
+  `OPENROUTER_API_KEY` (Supabase → Edge Functions → Secrets). It is never in the code, in git
+  or in the browser; functions read it with `Deno.env.get("OPENROUTER_API_KEY")`.
+- **Function `openrouter-key-check`** (`supabase/functions/openrouter-key-check/index.ts`):
+  asks OpenRouter about the key (`GET /api/v1/key`). No AI model runs, so it uses no credit.
+  It replies only whether the key was accepted (and free-tier/usage facts), never the key.
+- **Who can call it:** Supabase checks for a valid token first (`verify_jwt`); a request
+  without one gets 401.
+- **Checked (15 Dec 2026):** without a token → 401 "Missing authorization header"; with the
+  app's public key → 200 "OpenRouter accepted the key." (free tier, usage 0).
+
 ## The SQL, in simple words
 
 - **CREATE TABLE**: builds an empty table and says what each column holds and its type.
