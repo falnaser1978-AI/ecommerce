@@ -122,8 +122,33 @@ The file this project would keep with each row is a **short form-check video** o
 - `form_video_path` would hold its path in a storage bucket, e.g.
   `<user id>/<set id>.mp4`. It is **optional** (most sets won't be filmed) and **empty for now**.
   A blank string isn't allowed, only "no video" (null) or a real path.
-- Still to build: a private bucket with storage rules so each user can only reach their own
-  folder, and an upload button in the app.
+- Still to build: linking one video to one set through `form_video_path`. The buckets and
+  upload button below now exist per workout.
+
+## Training photos and videos (Supabase Storage)
+
+Each workout has a **Photos & videos** section where users upload pictures and clips of their
+training. The files are kept in **two separate private buckets**:
+
+| bucket | holds | max size | file types |
+|---|---|---|---|
+| `training-photos` | photos | 10 MB | JPEG, PNG, WebP, HEIC/HEIF, GIF |
+| `training-videos` | videos | 50 MB | MP4, MOV (QuickTime), WebM |
+
+- **Where a file goes:** the app looks at the file type: images go to `training-photos`,
+  videos to `training-videos`. Anything else is refused.
+- **Path:** `<user id>/<workout id>/<upload time>-<file name>`, e.g.
+  `322886b9-…/1f0c…/1734271234567-front-squat.mp4`.
+- **Who can see them:** both buckets are **private**. Storage rules (policies on
+  `storage.objects`) let a signed-in user upload to, and see, only the folder named after their
+  own user id. Other users and signed-out visitors see nothing. The app shows files through
+  links that expire after an hour.
+- **No delete or replace yet:** there is no delete or update rule, so files can't be removed or
+  overwritten through the app. (Removing a file would need a new rule; ask first.)
+- Created by `supabase/migrations/20261215140000_training_media_buckets.sql`.
+- **Checked (15 Dec 2026):** a test user could upload to their own folder in both buckets;
+  uploading into another user's folder or outside any user folder was blocked; a second
+  user and a signed-out visitor saw 0 files. The test was rolled back, so nothing was left.
 
 ## The SQL, in simple words
 

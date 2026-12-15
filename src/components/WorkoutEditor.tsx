@@ -16,8 +16,10 @@ import {
   WorkoutSet,
   workoutVolume,
 } from "@/lib/gym";
+import TrainingMedia from "./TrainingMedia";
 
 type Props = {
+  userId: string;
   workout: Workout;
   workouts: Workout[];
   exerciseNames: string[];
@@ -31,6 +33,7 @@ const input =
   "rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-900";
 
 export default function WorkoutEditor({
+  userId,
   workout,
   workouts,
   exerciseNames,
@@ -162,6 +165,8 @@ export default function WorkoutEditor({
           Add exercise
         </button>
       </form>
+
+      <TrainingMedia userId={userId} workoutId={workout.id} />
     </div>
   );
 }

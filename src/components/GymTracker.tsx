@@ -305,6 +305,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
             {selected ? (
               <WorkoutEditor
                 key={selected.id}
+                userId={userId}
                 workout={selected}
                 workouts={data.workouts}
                 exerciseNames={exerciseNames}
