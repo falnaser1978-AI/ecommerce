@@ -36,7 +36,9 @@ personal records.
   - **AI summary:** Edge Function `workout-summary` calls free OpenRouter models with the
     `OPENROUTER_API_KEY` secret: it fills `workout_category` / `workout_summary`, and with
     `mode: "suggest"` plans today's workout (Today card, saved only on "Start this workout"). The browser
-    calls only the Edge Function. Deploy functions with the Supabase connector (no CLI).
+    calls only the Edge Function. Edge Function `neglected-muscles` reads the user's
+    last 7 days and names the muscle group with the fewest sets ("Your week" card).
+    Deploy functions with the Supabase connector (no CLI).
   - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown
     first and typed in; the app always shows both kg and lb. Convert at the edges
     (`toKg`, `kgTo`, `formatBoth` in `src/lib/gym.ts`), never store lb.

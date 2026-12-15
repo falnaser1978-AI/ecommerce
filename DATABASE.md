@@ -255,6 +255,27 @@ two storage policies were dropped
   15 Dec 2026: 429 "too many requests" from some models, one timeout, and one empty answer
   when a model spent all its tokens thinking.
 
+## Edge Function: neglected muscle groups
+
+`supabase/functions/neglected-muscles/index.ts`, deployed with `verify_jwt` on. Card
+**Your week → 💪 What did I skip?** under *Today* in the Workouts list.
+
+- **Input:** `{ today: "YYYY-MM-DD" }` only. The function reads the caller's own sets
+  for the 7 days ending on `today` from `workout_sets`, with the caller's token, so
+  row-level security returns only their rows. The browser calls only this function.
+- **Counting:** each exercise is sorted into Chest, Back, Shoulders, Arms, Legs or Core
+  by fixed name rules (deadlift counts for Back and Legs). The group(s) with the fewest
+  sets are *neglected*. Exercises no rule knows are listed as "not counted".
+- **Tip:** a free OpenRouter model (same list as the summary function, ~25 s at most)
+  writes 2 sentences with 2 exercises. If it fails, a built-in tip is used
+  (`tipSource: "built-in"`), so the card always answers.
+- **Output:** `{ from, to, totalSets, workouts, groups: [{group, sets, exercises}],
+  neglected, unmatched, tip, tipSource, model }`.
+- **Checked (15 Dec 2026):** no token and the anon key alone → 401. As the test user,
+  9–15 Dec: 15 sets in 3 workouts; Chest 6, Back 3, Shoulders 3, Legs 4, Arms 0, Core 0
+  (matches a SQL count by exercise) → neglected **Arms & Core**, with an AI tip. The card
+  showed the same on localhost.
+
 ## Edge Function: OpenRouter key check
 
 - **Secret:** the OpenRouter API key is stored as the Edge Function secret
