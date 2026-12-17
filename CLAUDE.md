@@ -45,6 +45,7 @@ personal records.
     creates and invites users for the "Users" tab, and lets the admin view any user's workouts
     and upload or delete their workout/set photos. It can delete a user only if that account
     has no sets and no records (deleting a user cascades to them); never yourself or an admin.
+    It can pause/resume a user (Supabase ban: no sign-in, data kept); never yourself or an admin.
     It never deletes workouts or sets; photo deletes happen only there (no storage delete
     policy for users).
   - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown

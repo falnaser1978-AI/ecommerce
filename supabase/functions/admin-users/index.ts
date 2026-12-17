@@ -14,6 +14,8 @@
 //     { action: "invite", email }             Supabase emails a sign-up link
 //     { action: "set-role", userId, role }    role "admin" or "user" (an update/insert of
 //                                             that user's user_roles row; never your own)
+//     { action: "set-paused", userId, paused } pause (can't sign in; Supabase ban) or resume
+//                                             an account (not yourself, not an admin)
 //     { action: "delete-user", userId }       delete an account with no workout data
 //                                             (not yourself, not an admin)
 //     { action: "workouts", userId }          that user's workouts, sets and photos
@@ -67,6 +69,7 @@ type AuthUser = {
   created_at: string;
   last_sign_in_at?: string | null;
   email_confirmed_at?: string | null;
+  banned_until?: string | null;
 };
 
 function shape(u: AuthUser, admins: Set<string>) {
@@ -77,6 +80,7 @@ function shape(u: AuthUser, admins: Set<string>) {
     lastSignInAt: u.last_sign_in_at ?? null,
     confirmed: Boolean(u.email_confirmed_at),
     isAdmin: admins.has(u.id),
+    paused: Boolean(u.banned_until && new Date(u.banned_until) > new Date()),
   };
 }
 
@@ -117,6 +121,7 @@ Deno.serve(async (req) => {
     ext?: string;
     path?: string;
     role?: string;
+    paused?: boolean;
   };
   try {
     body = await req.json();
@@ -179,6 +184,21 @@ Deno.serve(async (req) => {
     if (role === "admin") admins.add(userId);
     else admins.delete(userId); // the in-memory set only; no database row is deleted
     return reply({ user: shape(target.user as AuthUser, admins) });
+  }
+
+  if (body.action === "set-paused") {
+    if (typeof body.paused !== "boolean") return reply({ error: "Say paused: true or false." }, 400);
+    if (userId === who.user.id) return reply({ error: "You can't pause your own account." }, 400);
+    if (body.paused && admins.has(userId)) {
+      return reply({ error: "Admins can't be paused. Change their role to User first." }, 400);
+    }
+    // A Supabase ban: the account can't sign in or renew its session until resumed.
+    // Its data stays as it is. ~100 years = "until resumed".
+    const { data, error } = await admin.auth.admin.updateUserById(userId, {
+      ban_duration: body.paused ? "876000h" : "none",
+    });
+    if (error) return reply({ error: error.message }, error.status === 404 ? 404 : 400);
+    return reply({ user: shape(data.user as AuthUser, admins) });
   }
 
   if (body.action === "delete-user") {

@@ -323,6 +323,14 @@ Users sign up with an email and password, log in to see only their own data, and
     403 again. Changing your own role → 400; role "owner" → 400; unknown user → 404; user2
     writing its own `user_roles` row directly → blocked (42501). Final roles:
     repforge-test = Admin, everyone else = User.
+- **Pausing users (17 Dec 2026):** admins have a **Pause** / **Resume** button on each User row,
+  and the Status column shows **Paused**. Function action `set-paused { userId, paused }`. It
+  uses a Supabase ban (`ban_duration` "876000h" to pause, "none" to resume): a paused account
+  can't sign in or renew its session; its data is untouched. A login it already had keeps
+  working until that token expires (up to 1 hour). You can't pause yourself or an admin.
+  - Checks (`admin-users` version 5): non-admin → 403; pausing yourself → 400; a bad value →
+    400. Paused user2 → its sign-in was refused ("User is banned") and renewing its old session
+    was refused; the list showed it as paused. Resumed → user2 signed in again; 0 paused.
 - **Deleting users (17 Dec 2026):** admins have a **Delete** button (→ "Yes, delete user") on
   each User row; function action `delete-user { userId }`. Deleting an account cascades in
   the database to its `workout_sets`, `personal_records`, `profiles` and `user_roles` rows, so

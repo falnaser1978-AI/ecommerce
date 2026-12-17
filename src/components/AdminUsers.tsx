@@ -14,6 +14,7 @@ type User = {
   lastSignInAt: string | null;
   confirmed: boolean;
   isAdmin: boolean;
+  paused: boolean;
 };
 
 type Mode = "create" | "invite";
@@ -52,6 +53,36 @@ export default function AdminUsers({ myId }: { myId: string }) {
   } | null>(null);
 
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null); // user id
+
+  async function setPaused(u: User, paused: boolean) {
+    setRoleBusy(u.id);
+    setRoleMessage(null);
+    try {
+      const data = await callAdmin({
+        action: "set-paused",
+        userId: u.id,
+        paused,
+      });
+      setUsers(
+        (list) =>
+          list?.map((x) => (x.id === u.id && data.user ? data.user : x)) ??
+          list,
+      );
+      setRoleMessage({
+        ok: true,
+        text: paused
+          ? `Paused ${u.email}. They can't sign in until you resume them.`
+          : `Resumed ${u.email}. They can sign in again.`,
+      });
+    } catch (e) {
+      setRoleMessage({
+        ok: false,
+        text: `Couldn't ${paused ? "pause" : "resume"} ${u.email}: ${(e as Error).message}`,
+      });
+    } finally {
+      setRoleBusy(null);
+    }
+  }
 
   async function deleteUser(u: User) {
     setRoleBusy(u.id);
@@ -339,7 +370,15 @@ export default function AdminUsers({ myId }: { myId: string }) {
                         )}
                       </td>
                       <td className="px-3 py-2 text-zinc-500">
-                        {u.confirmed ? "Active" : "Invited"}
+                        {u.paused ? (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                            Paused
+                          </span>
+                        ) : u.confirmed ? (
+                          "Active"
+                        ) : (
+                          "Invited"
+                        )}
                       </td>
                       <td className="px-3 py-2 text-zinc-500">
                         {when(u.createdAt)}
@@ -358,6 +397,21 @@ export default function AdminUsers({ myId }: { myId: string }) {
                         >
                           Workouts
                         </button>
+                        {u.id !== myId && (!u.isAdmin || u.paused) && (
+                          <button
+                            type="button"
+                            disabled={roleBusy === u.id}
+                            onClick={() => setPaused(u, !u.paused)}
+                            title={
+                              u.paused
+                                ? "Let this account sign in again"
+                                : "Stop this account from signing in. Their data stays."
+                            }
+                            className="ml-1 rounded-md border border-amber-400 px-2.5 py-1 text-xs text-amber-800 hover:bg-amber-50 disabled:opacity-40 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-950/40"
+                          >
+                            {u.paused ? "Resume" : "Pause"}
+                          </button>
+                        )}
                         {u.id !== myId && !u.isAdmin && (
                           <span className="ml-1 inline-flex gap-1">
                             {confirmDelete === u.id ? (
