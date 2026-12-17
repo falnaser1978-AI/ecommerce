@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { SaveStatus, useGymStore } from "@/hooks/useGymStore";
 import { useSession } from "@/hooks/useSession";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { createClient } from "@/lib/supabase/client";
 import {
   allExerciseNames,
@@ -19,6 +20,7 @@ import {
   workoutVolume,
 } from "@/lib/gym";
 import { withUuids } from "@/lib/rows";
+import AdminUsers from "./AdminUsers";
 import AllSets from "./AllSets";
 import AuthScreen from "./AuthScreen";
 import Logo from "./Logo";
@@ -56,7 +58,8 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
     dismissLocal,
   } = useGymStore(userId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [view, setView] = useState<"workouts" | "sets">("workouts");
+  const [view, setView] = useState<"workouts" | "sets" | "users">("workouts");
+  const isAdmin = useIsAdmin(userId);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const workouts = useMemo(
@@ -188,6 +191,9 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
             <span className="hidden max-w-[180px] truncate text-sm text-zinc-500 sm:inline" title={email}>
               {email}
             </span>
+            {isAdmin && (
+              <span className="rounded bg-ink px-1.5 py-0.5 text-xs font-medium text-on-ink">Admin</span>
+            )}
             <button className={btn} onClick={() => createClient().auth.signOut()}>
               Sign out
             </button>
@@ -233,6 +239,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
           [
             ["workouts", "Workouts"],
             ["sets", "All sets"],
+            ...(isAdmin ? ([["users", "Users"]] as const) : []),
           ] as const
         ).map(([v, label]) => (
           <button
@@ -251,7 +258,9 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
         ))}
       </div>
 
-      {loadError ? (
+      {view === "users" && isAdmin ? (
+        <AdminUsers myId={userId} />
+      ) : loadError ? (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
           Couldn&apos;t load your workouts: {loadError}
         </p>

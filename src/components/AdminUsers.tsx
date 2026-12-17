@@ -1,0 +1,359 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { callAdmin as callAdminApi } from "@/lib/adminApi";
+import AdminUserWorkouts from "./AdminUserWorkouts";
+
+const callAdmin = (body: Record<string, unknown>) =>
+  callAdminApi<{ users?: User[]; user?: User }>(body);
+
+type User = {
+  id: string;
+  email: string;
+  createdAt: string;
+  lastSignInAt: string | null;
+  confirmed: boolean;
+  isAdmin: boolean;
+};
+
+type Mode = "create" | "invite";
+
+const input =
+  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-ink/15 dark:border-zinc-700 dark:bg-zinc-900";
+
+function when(iso: string | null) {
+  return iso
+    ? new Date(iso).toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "Never";
+}
+
+/**
+ * Admin-only "Users" view: lists every account and adds new ones, through the
+ * admin-users Edge Function (the service-role key stays on the server).
+ * Users are never deleted here.
+ */
+export default function AdminUsers({ myId }: { myId: string }) {
+  const [users, setUsers] = useState<User[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [mode, setMode] = useState<Mode>("create");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [viewing, setViewing] = useState<User | null>(null);
+  const [roleBusy, setRoleBusy] = useState<string | null>(null); // user id being changed
+  const [roleMessage, setRoleMessage] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+
+  async function changeRole(u: User, role: "admin" | "user") {
+    setRoleBusy(u.id);
+    setRoleMessage(null);
+    try {
+      const data = await callAdmin({ action: "set-role", userId: u.id, role });
+      setUsers(
+        (list) =>
+          list?.map((x) => (x.id === u.id && data.user ? data.user : x)) ??
+          list,
+      );
+      setRoleMessage({
+        ok: true,
+        text: `${u.email} is now ${role === "admin" ? "an Admin" : "a User"}.`,
+      });
+    } catch (e) {
+      setRoleMessage({
+        ok: false,
+        text: `Couldn't change the role: ${(e as Error).message}`,
+      });
+    } finally {
+      setRoleBusy(null);
+    }
+  }
+
+  const load = useCallback(async () => {
+    setLoadError("");
+    try {
+      const data = await callAdmin({ action: "list" });
+      setUsers(data.users ?? []);
+    } catch (e) {
+      setLoadError((e as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    // Fetching on mount is the point of this effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const data = await callAdmin(
+        mode === "create"
+          ? { action: "create", email, password }
+          : { action: "invite", email },
+      );
+      setNotice(
+        mode === "create"
+          ? `Added ${data.user?.email}. They can sign in now.`
+          : `Invitation sent to ${data.user?.email}.`,
+      );
+      setEmail("");
+      setPassword("");
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-6 md:grid-cols-[320px_minmax(0,1fr)]">
+        <section
+          aria-labelledby="add-user-heading"
+          className="min-w-0 space-y-3 self-start rounded-lg border border-line bg-surface p-4"
+        >
+          <h2
+            id="add-user-heading"
+            className="font-display text-xl uppercase tracking-wide"
+          >
+            Add a user
+          </h2>
+          <div
+            role="group"
+            aria-label="How to add"
+            className="inline-flex overflow-hidden rounded-md border border-zinc-300 text-xs dark:border-zinc-700"
+          >
+            {(
+              [
+                ["create", "Set a password"],
+                ["invite", "Email an invite"],
+              ] as const
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => {
+                  setMode(m);
+                  setError("");
+                  setNotice("");
+                }}
+                className={`px-3 py-1.5 ${
+                  mode === m
+                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                    : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={add} className="space-y-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-zinc-500">Email</span>
+              <input
+                type="email"
+                required
+                autoComplete="off"
+                className={input}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            {mode === "create" && (
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-zinc-500">
+                  Password (at least 6 characters)
+                </span>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  className={input}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+            )}
+            <p className="text-xs text-zinc-500">
+              {mode === "create"
+                ? "The account is ready at once. Share the password with them privately."
+                : "Supabase emails them a link to finish signing up."}
+            </p>
+
+            {error && (
+              <p
+                role="alert"
+                className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
+              >
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p
+                role="status"
+                className="rounded-md border border-line bg-surface px-3 py-2 text-sm"
+              >
+                {notice}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-md bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-ink/80 disabled:opacity-50"
+            >
+              {busy
+                ? "Please wait…"
+                : mode === "create"
+                  ? "Add user"
+                  : "Send invite"}
+            </button>
+          </form>
+        </section>
+
+        <section aria-labelledby="users-heading" className="min-w-0 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2
+              id="users-heading"
+              className="font-display text-xl uppercase tracking-wide"
+            >
+              Users{users ? ` (${users.length})` : ""}
+            </h2>
+            <button
+              type="button"
+              onClick={load}
+              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            >
+              ↻ Refresh
+            </button>
+          </div>
+
+          {loadError && (
+            <p
+              role="alert"
+              className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
+            >
+              Couldn&apos;t load users: {loadError}
+            </p>
+          )}
+          {!users && !loadError && (
+            <p className="text-sm text-zinc-500">Loading users…</p>
+          )}
+          {roleMessage && (
+            <p
+              role={roleMessage.ok ? "status" : "alert"}
+              className={
+                roleMessage.ok
+                  ? "rounded-md border border-line px-3 py-2 text-sm"
+                  : "rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
+              }
+            >
+              {roleMessage.text}
+            </p>
+          )}
+
+          {users && (
+            <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs uppercase tracking-wide text-zinc-500">
+                  <tr className="border-b border-line">
+                    <th className="px-3 py-2 font-medium">Email</th>
+                    <th className="px-3 py-2 font-medium">Role</th>
+                    <th className="px-3 py-2 font-medium">Status</th>
+                    <th className="px-3 py-2 font-medium">Joined</th>
+                    <th className="px-3 py-2 font-medium">Last sign-in</th>
+                    <th className="px-3 py-2 font-medium">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr
+                      key={u.id}
+                      className="border-b border-line last:border-0"
+                    >
+                      <td className="px-3 py-2">{u.email}</td>
+                      <td className="px-3 py-2">
+                        <select
+                          aria-label={`Role of ${u.email}`}
+                          value={u.isAdmin ? "admin" : "user"}
+                          disabled={u.id === myId || roleBusy === u.id}
+                          title={
+                            u.id === myId
+                              ? "You can't change your own role"
+                              : "Choose this account's role"
+                          }
+                          onChange={(e) =>
+                            changeRole(u, e.target.value as "admin" | "user")
+                          }
+                          className={`rounded-md border px-2 py-1 text-xs disabled:opacity-60 ${
+                            u.isAdmin
+                              ? "border-ink bg-ink font-medium text-on-ink"
+                              : "border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900"
+                          }`}
+                        >
+                          <option value="admin">Admin</option>
+                          <option value="user">User</option>
+                        </select>
+                        {u.id === myId && (
+                          <span className="ml-1 text-[11px] text-zinc-500">
+                            (you)
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-zinc-500">
+                        {u.confirmed ? "Active" : "Invited"}
+                      </td>
+                      <td className="px-3 py-2 text-zinc-500">
+                        {when(u.createdAt)}
+                      </td>
+                      <td className="px-3 py-2 text-zinc-500">
+                        {when(u.lastSignInAt)}
+                      </td>
+                      <td className="px-3 py-2">
+                        <button
+                          type="button"
+                          aria-pressed={viewing?.id === u.id}
+                          onClick={() =>
+                            setViewing(viewing?.id === u.id ? null : u)
+                          }
+                          className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs hover:bg-zinc-100 aria-pressed:bg-ink aria-pressed:text-on-ink dark:border-zinc-700 dark:hover:bg-zinc-800"
+                        >
+                          Workouts
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+      {viewing && (
+        <AdminUserWorkouts
+          key={viewing.id}
+          userId={viewing.id}
+          email={viewing.email}
+          onClose={() => setViewing(null)}
+        />
+      )}
+    </div>
+  );
+}

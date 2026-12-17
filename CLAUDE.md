@@ -39,6 +39,12 @@ personal records.
     calls only the Edge Function. Edge Function `neglected-muscles` reads the user's
     last 7 days and names the muscle group with the fewest sets ("Your week" card).
     Deploy functions with the Supabase connector (no CLI).
+  - **Roles:** `public.user_roles` holds each account's role (`admin` / `user`, no row = user;
+    changes are updates, never deletes). `repforge-test@example.com` is admin; admins pick roles
+    in the Users tab (not their own). Edge Function `admin-users` (admins only, service-role key on the server) lists,
+    creates and invites users for the "Users" tab, and lets the admin view any user's workouts
+    and upload or delete their workout/set photos. It never deletes users, workouts or sets;
+    photo deletes happen only there (no storage delete policy for users).
   - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown
     first and typed in; the app always shows both kg and lb. Convert at the edges
     (`toKg`, `kgTo`, `formatBoth` in `src/lib/gym.ts`), never store lb.
@@ -50,3 +56,8 @@ personal records.
   19 sets are kept on purpose: Push day, Leg day, Pull day (week of 7 Dec 2026, 10 sets)
   and the AI-suggested Push Day Return (15 Dec 2026, 9 sets). A backup
   of the earlier 8 rows is in `supabase/backup/`.
+- **Second test user:** `repforge-user2@example.com` (not an admin, no sets), added 17 Dec 2026
+  through `admin-users`; credentials in `.env.test.local`. Use it to check admins-only rules.
+- **Sign-up test user:** `repforge-signup@example.com` (not an admin, no sets), made 17 Dec 2026
+  with the "Create an account" form; credentials in `.env.test.local`. Email confirmation is
+  off, so sign-up logs straight in.

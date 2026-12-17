@@ -289,6 +289,80 @@ two storage policies were dropped
 - **Checked (15 Dec 2026):** without a token → 401 "Missing authorization header"; with the
   app's public key → 200 "OpenRouter accepted the key." (free tier, usage 0).
 
+## Sign-up, log in, log out (checked 17 Dec 2026)
+
+Users sign up with an email and password, log in to see only their own data, and log out
+(`src/components/AuthScreen.tsx`, `src/hooks/useSession.ts`, "Sign out" in the header).
+
+- **Email confirmation is off** in this Supabase project: "Create an account" signs the user
+  straight in.
+- **Sign up** (browser, localhost): `repforge-signup@example.com` → straight into an empty
+  tracker (0 workouts, no Users tab). In `auth.users`: confirmed, not an admin, 0 sets.
+  Its login is in `.env.test.local`.
+- **Log out** → back to the sign-in screen. **Log in** again with the same account → the tracker.
+- **Check by the owner (17 Dec 2026):** the owner signed up as `test_user3@example.com` on the
+  sign-up screen (15:08:53). It showed in Supabase → Authentication → Users (confirmed, not an
+  admin, 0 sets). Logged out (15:09:27), then logged back in (15:11:18) and landed on the main
+  view: stats, Workouts / All sets tabs, "+ New workout", Today and Your week cards.
+- **Same email again** → "User already registered". **Password under 6 characters** →
+  "Password should be at least 6 characters." (no account made).
+- **Log in** as `repforge-test@example.com` → sees its 19 sets, all its own; wrong password →
+  "Invalid login credentials". After **log out**, reading `workout_sets` is refused.
+
+## Admins and managing users
+
+- **Roles (17 Dec 2026, migration `20261217140000_user_roles.sql`):** `public.admins` was
+  renamed to **`public.user_roles`** with a `role` column (`admin` or `user`) and `updated_at`.
+  An account with no row is a User. Changing a role updates (or adds) that row; nothing is
+  deleted. In the Users tab each account has a **Role** dropdown (Admin / User); your own is
+  locked ("(you)") so there is always at least one admin. Function action:
+  `set-role { userId, role }`.
+  - Checks: as a User, user2's `set-role` → 403. The admin made user2 an Admin → user2 could
+    list users. (Any admin can change other admins' roles: user2 then demoted the original
+    admin in the test, and the roles were put back right away.) Back to User → user2 gets
+    403 again. Changing your own role → 400; role "owner" → 400; unknown user → 404; user2
+    writing its own `user_roles` row directly → blocked (42501). Final roles:
+    repforge-test = Admin, everyone else = User.
+- *Below: the first version, when the table was still called `admins`.*
+
+- **Table `public.admins`** (`user_id`, `created_at`): who is an admin. It's a separate table,
+  not a column on `profiles`, because users may edit their own profile row. Row-level
+  security lets a user read only their own row, and there are no insert, update or delete
+  policies, so admins are added only with SQL by the project owner:
+  `insert into public.admins (user_id) select id from auth.users where email = '…';`
+- **First admin:** `repforge-test@example.com` (17 Dec 2026, migration
+  `20261217120000_admins.sql`).
+- **Edge Function `admin-users`:** signed-in admins only (401 when signed out, 403 for
+  non-admins). It uses the service-role key, which Supabase gives every function; the key never
+  reaches the browser. Actions: `list` (every account, with role, status, joined and last
+  sign-in), `create` (email and password, ready at once) and `invite` (Supabase emails a
+  sign-up link). It never deletes users.
+- **In the app:** admins see an "Admin" badge by their email and a **Users** tab with the
+  user list and an "Add a user" form.
+- **Admin: other users' workouts and photos (17 Dec 2026).** On the Users tab, "Workouts" opens
+  that user's workouts: every set (exercise, set, reps, weight, RPE, done) and every photo
+  (workout photos in `progress-photos/<user>/<workout>/`, set photos linked in
+  `progress_photo_url`). The admin can upload a photo to the whole workout or to one set
+  (picked photo shown first, then "Upload photo"), and delete a photo ("Delete photo" →
+  "Yes, delete"). Function actions: `workouts`, `upload-url` (one-time signed upload link into
+  that user's folder; the workout or set must be theirs), `link-photo`, `delete-photo`.
+  - Deleting a photo removes the file and clears any set's `progress_photo_url` that pointed to
+    it (an update). Workouts and sets are never deleted. There is still **no storage delete
+    policy**: ordinary users can't delete files; only this admin-only function can.
+  - Checks: the admin saw the test account's 4 workouts / 19 sets and user2's 0. Uploaded a new
+    test PNG to Pull day, saw it listed, deleted it (gone; deleting again → 404). Uploaded and
+    linked a new test PNG on a set without a photo, deleted it → link back to null. Wrong
+    user's workout, a path outside the user's folder, or a non-image → 400. As user2 (not admin):
+    `workouts`, `upload-url`, `delete-photo` → 403. Afterwards: still 19 sets, 3 set photos and
+    the same 4 files; no existing photo was touched.
+- **Checks (17 Dec 2026):** no token → 401; anon key → 401; as admin, `list` returned the
+  1 account; a bad email or a short password → 400; a signed-in user inserting into
+  `admins` → blocked (42501).
+- **Second test user (17 Dec 2026):** the admin added `repforge-user2@example.com` (not an
+  admin, no workouts) with `create`; its login is in `.env.test.local`. It signed in, then:
+  saw 0 `admins` rows, couldn't add itself (42501), got 403 "Admins only." for `list` and
+  `create`, and saw 0 sets (not the admin's). Adding the same email again → 400.
+
 ## The SQL, in simple words
 
 - **CREATE TABLE**: builds an empty table and says what each column holds and its type.
