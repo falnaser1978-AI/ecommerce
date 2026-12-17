@@ -323,6 +323,19 @@ Users sign up with an email and password, log in to see only their own data, and
     403 again. Changing your own role → 400; role "owner" → 400; unknown user → 404; user2
     writing its own `user_roles` row directly → blocked (42501). Final roles:
     repforge-test = Admin, everyone else = User.
+- **Deleting users (17 Dec 2026):** admins have a **Delete** button (→ "Yes, delete user") on
+  each User row; function action `delete-user { userId }`. Deleting an account cascades in
+  the database to its `workout_sets`, `personal_records`, `profiles` and `user_roles` rows, so
+  to keep the "never delete exercise data" rule it only deletes accounts with **0 sets and 0
+  records**; otherwise it refuses (409) and says how many sets and records the account has.
+  You can't delete yourself or another admin (change them to User first). Photo files in
+  storage are left as they are.
+  - Checks (17 Dec 2026, with the owner's OK; `admin-users` version 4): the admin made two
+    throwaway accounts. `repforge-keep-data@example.com` logged 1 Squat set. Non-admin delete
+    → 403; deleting yourself → 400; unknown user → 404; deleting keep-data → 409 "has 1 sets
+    and 1 records"; deleting `repforge-delete-me@example.com` (no data) → deleted, and it can no
+    longer sign in. Afterwards: repforge-test still 19 sets / 7 records; keep-data kept as a
+    test account (its login is in `.env.test.local`).
 - *Below: the first version, when the table was still called `admins`.*
 
 - **Table `public.admins`** (`user_id`, `created_at`): who is an admin. It's a separate table,

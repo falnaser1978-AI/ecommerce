@@ -5,7 +5,7 @@ import { callAdmin as callAdminApi } from "@/lib/adminApi";
 import AdminUserWorkouts from "./AdminUserWorkouts";
 
 const callAdmin = (body: Record<string, unknown>) =>
-  callAdminApi<{ users?: User[]; user?: User }>(body);
+  callAdminApi<{ users?: User[]; user?: User; deletedUser?: string }>(body);
 
 type User = {
   id: string;
@@ -50,6 +50,27 @@ export default function AdminUsers({ myId }: { myId: string }) {
     ok: boolean;
     text: string;
   } | null>(null);
+
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null); // user id
+
+  async function deleteUser(u: User) {
+    setRoleBusy(u.id);
+    setRoleMessage(null);
+    try {
+      await callAdmin({ action: "delete-user", userId: u.id });
+      setUsers((list) => list?.filter((x) => x.id !== u.id) ?? list);
+      if (viewing?.id === u.id) setViewing(null);
+      setRoleMessage({ ok: true, text: `Deleted ${u.email}.` });
+    } catch (e) {
+      setRoleMessage({
+        ok: false,
+        text: `Couldn't delete ${u.email}: ${(e as Error).message}`,
+      });
+    } finally {
+      setConfirmDelete(null);
+      setRoleBusy(null);
+    }
+  }
 
   async function changeRole(u: User, role: "admin" | "user") {
     setRoleBusy(u.id);
@@ -326,7 +347,7 @@ export default function AdminUsers({ myId }: { myId: string }) {
                       <td className="px-3 py-2 text-zinc-500">
                         {when(u.lastSignInAt)}
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="whitespace-nowrap px-3 py-2">
                         <button
                           type="button"
                           aria-pressed={viewing?.id === u.id}
@@ -337,6 +358,41 @@ export default function AdminUsers({ myId }: { myId: string }) {
                         >
                           Workouts
                         </button>
+                        {u.id !== myId && !u.isAdmin && (
+                          <span className="ml-1 inline-flex gap-1">
+                            {confirmDelete === u.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={roleBusy === u.id}
+                                  onClick={() => deleteUser(u)}
+                                  className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-40"
+                                >
+                                  {roleBusy === u.id
+                                    ? "Deleting…"
+                                    : "Yes, delete user"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={roleBusy === u.id}
+                                  onClick={() => setConfirmDelete(null)}
+                                  className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                                >
+                                  Keep
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDelete(u.id)}
+                                title="Delete this account. Only accounts with no workouts can be deleted."
+                                className="rounded-md border border-red-300 px-2.5 py-1 text-xs text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}

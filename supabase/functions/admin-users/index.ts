@@ -4,14 +4,18 @@
 //   gets 401/403.
 // - Uses the project's service-role key (SUPABASE_SERVICE_ROLE_KEY, set by Supabase for
 //   every Edge Function). It never leaves the server; the browser only calls this function.
-// - Never deletes users, workouts or sets. The only thing it deletes is a photo file, on
-//   "delete-photo"; a set that linked to it gets its progress_photo_url cleared (an update).
+// - Never deletes workouts, sets or records. It deletes a photo file on "delete-photo" (a
+//   set that linked to it gets its progress_photo_url cleared, an update), and a user on
+//   "delete-user", but ONLY a user with no sets and no records: deleting a user cascades to
+//   workout_sets and personal_records, and exercise data must never be removed.
 // - Input (POST JSON):
 //     { action: "list" }
 //     { action: "create", email, password }   account is ready to use (email confirmed)
 //     { action: "invite", email }             Supabase emails a sign-up link
 //     { action: "set-role", userId, role }    role "admin" or "user" (an update/insert of
 //                                             that user's user_roles row; never your own)
+//     { action: "delete-user", userId }       delete an account with no workout data
+//                                             (not yourself, not an admin)
 //     { action: "workouts", userId }          that user's workouts, sets and photos
 //     { action: "upload-url", userId, workoutId, setId?, ext }
 //                                             a one-time link to upload one photo into
@@ -19,7 +23,7 @@
 //                                             <userId>/sets/<setId> for a set photo)
 //     { action: "link-photo", userId, setId, path }   set that set's progress_photo_url
 //     { action: "delete-photo", userId, path }        delete one photo under <userId>/
-// - Output: { users } | { user } (create/invite/set-role) | { workouts } | { path, token } | { url } | { deleted }
+// - Output: { users } | { user } (create/invite/set-role) | { deletedUser } | { workouts } | { path, token } | { url } | { deleted }
 //           or { error } with a 4xx/5xx status.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -175,6 +179,30 @@ Deno.serve(async (req) => {
     if (role === "admin") admins.add(userId);
     else admins.delete(userId); // the in-memory set only; no database row is deleted
     return reply({ user: shape(target.user as AuthUser, admins) });
+  }
+
+  if (body.action === "delete-user") {
+    if (userId === who.user.id) return reply({ error: "You can't delete your own account." }, 400);
+    if (admins.has(userId)) {
+      return reply({ error: "Admins can't be deleted. Change their role to User first." }, 400);
+    }
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
+    if (targetError || !target.user) return reply({ error: "No such user." }, 404);
+    // Deleting a user cascades to their sets and records; exercise data is never removed.
+    const [sets, records] = await Promise.all([
+      admin.from("workout_sets").select("id", { count: "exact", head: true }).eq("user_id", userId),
+      admin.from("personal_records").select("id", { count: "exact", head: true }).eq("user_id", userId),
+    ]);
+    if (sets.error || records.error) return reply({ error: "Could not check the user's workouts." }, 500);
+    if ((sets.count ?? 0) > 0 || (records.count ?? 0) > 0) {
+      return reply({
+        error: `${target.user.email} has ${sets.count} sets and ${records.count} records. ` +
+          "Accounts with workout data can't be deleted, so no exercise data is lost.",
+      }, 409);
+    }
+    const { error } = await admin.auth.admin.deleteUser(userId);
+    if (error) return reply({ error: error.message }, 500);
+    return reply({ deletedUser: target.user.email ?? userId });
   }
 
   if (body.action === "workouts") {

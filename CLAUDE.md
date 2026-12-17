@@ -43,8 +43,10 @@ personal records.
     changes are updates, never deletes). `repforge-test@example.com` is admin; admins pick roles
     in the Users tab (not their own). Edge Function `admin-users` (admins only, service-role key on the server) lists,
     creates and invites users for the "Users" tab, and lets the admin view any user's workouts
-    and upload or delete their workout/set photos. It never deletes users, workouts or sets;
-    photo deletes happen only there (no storage delete policy for users).
+    and upload or delete their workout/set photos. It can delete a user only if that account
+    has no sets and no records (deleting a user cascades to them); never yourself or an admin.
+    It never deletes workouts or sets; photo deletes happen only there (no storage delete
+    policy for users).
   - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown
     first and typed in; the app always shows both kg and lb. Convert at the edges
     (`toKg`, `kgTo`, `formatBoth` in `src/lib/gym.ts`), never store lb.
@@ -61,3 +63,6 @@ personal records.
 - **Sign-up test user:** `repforge-signup@example.com` (not an admin, no sets), made 17 Dec 2026
   with the "Create an account" form; credentials in `.env.test.local`. Email confirmation is
   off, so sign-up logs straight in.
+- **Delete-guard test user:** `repforge-keep-data@example.com` (not an admin, 1 Squat set, 1
+  record), added 17 Dec 2026; credentials in `.env.test.local`. It shows that accounts with
+  workout data can't be deleted. Keep it.
