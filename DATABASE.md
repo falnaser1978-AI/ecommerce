@@ -344,6 +344,13 @@ Users sign up with an email and password, log in to see only their own data, and
     and 1 records"; deleting `repforge-delete-me@example.com` (no data) → deleted, and it can no
     longer sign in. Afterwards: repforge-test still 19 sets / 7 records; keep-data kept as a
     test account (its login is in `.env.test.local`).
+- **Resetting passwords (22 Dec 2026):** admins have a **Reset password** button on each User row;
+  function action `reset-password { userId, password }`. The old password stops working and the
+  account is signed out everywhere. You can't reset your own password here, or another admin's.
+  The same change made Delete refuse (409) accounts with PT bookings, to keep payment history.
+  - Checks (`admin-users` version 8) on a new account, `repforge-reset@example.com`: non-admin →
+    403; own account → 400; too short → 400; unknown user → 404; after the reset the old password
+    and the old session were refused and the new password worked.
 - *Below: the first version, when the table was still called `admins`.*
 
 - **Table `public.admins`** (`user_id`, `created_at`): who is an admin. It's a separate table,
@@ -487,3 +494,38 @@ The app's **All sets** tab lists every row of `workout_sets` with its RPE, and m
 that holds each personal record with ⭐ (it joins each set to its record through `record_id`).
 Editing RPE and uploading videos aren't in the app yet. Saving from the app leaves RPE and
 video values untouched and fills `record_id` automatically.
+
+## PT sessions: `trainers`, `trainer_hours`, `pt_bookings`
+
+- **`trainers`**: name, gender, specialty, bio, `price_kwd`, `is_active` (set to false to hide one).
+- **`trainer_hours`**: weekly hours per trainer in Kuwait time (`weekday` 0 = Sunday). The
+  database cuts them into 60-minute slots for the next 14 days (`pt_slots`).
+- **`pt_bookings`**: one row per booking, with the price at the time of booking, the MyFatoorah
+  `invoice_id` and a `payment_status`:
+
+| `payment_status` | Badge | Meaning |
+|---|---|---|
+| `pending` | grey | Slot held for 20 minutes, payment page not opened yet |
+| `awaiting_payment` | amber | Payment page opened, no result yet |
+| `paid` | green | MyFatoorah confirmed the payment |
+| `failed` | red | Card declined; the slot is free again |
+| `expired` | outline | Not paid in time; the slot is free again |
+| `cancelled` | outline | Cancelled by the customer before paying |
+| `refund_due` | purple | Paid too late and the slot was gone: refund it in MyFatoorah |
+
+- **`pt_payment_events`**: the audit log. A trigger adds one row for every `payment_status` change:
+  when, old and new status, who (`actor`, and the user if there is one) and a note. Nobody can
+  write to it directly; admins read it as "History" in the Bookings tab.
+
+Who may change `payment_status` (a trigger refuses any other step):
+
+| Edge Function | Sign-in | Does |
+|---|---|---|
+| `pt-sessions` | user | Holds a slot (`pending`), cancels, lists bookings for admins |
+| `initiate-payment` | user | Takes only `{ bookingId }`, reads the price from the database, opens the payment page (`awaiting_payment`). A double tap gets the same page |
+| `payment-webhook` | none | Called by MyFatoorah. Believes nothing in the message: asks MyFatoorah, then sets `paid` or `failed`. Repeats change nothing |
+| `expire-bookings` | cron secret in Vault | Every minute (pg_cron job `pt-expire-bookings`). Asks MyFatoorah first, so a payment whose webhook got lost still becomes `paid`; otherwise `expired` |
+
+Two unique indexes stop double-booking: one live booking per trainer and time, and per user and
+time. Users can read trainers and their own bookings, admins can read all bookings, and neither can
+write. Both screens update live through Supabase Realtime, which follows the same read rules.

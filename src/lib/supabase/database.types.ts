@@ -13,6 +13,110 @@ export type Database = {
   };
   public: {
     Tables: {
+      trainers: {
+        Row: {
+          id: string
+          created_at: string
+          updated_at: string
+          full_name: string
+          gender: string
+          specialty: string
+          bio: string
+          price_kwd: number
+          is_active: boolean
+          sort_order: number
+        }
+        Insert: {
+          id?: string
+          created_at?: string
+          updated_at?: string
+          full_name: string
+          gender: string
+          specialty: string
+          bio?: string
+          price_kwd: number
+          is_active?: boolean
+          sort_order?: number
+        }
+        Update: {
+          id?: string
+          created_at?: string
+          updated_at?: string
+          full_name?: string
+          gender?: string
+          specialty?: string
+          bio?: string
+          price_kwd?: number
+          is_active?: boolean
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      pt_bookings: {
+        Row: {
+          id: string
+          created_at: string
+          updated_at: string
+          user_id: string
+          trainer_id: string
+          starts_at: string
+          ends_at: string
+          payment_status: string
+          payment_claimed_at: string | null
+          price_kwd: number
+          hold_expires_at: string
+          gateway_mode: string
+          invoice_id: string | null
+          payment_url: string | null
+          payment_id: string | null
+          paid_at: string | null
+        }
+        Insert: {
+          id?: string
+          created_at?: string
+          updated_at?: string
+          user_id: string
+          trainer_id: string
+          starts_at: string
+          ends_at: string
+          payment_status?: string
+          payment_claimed_at?: string | null
+          price_kwd: number
+          hold_expires_at: string
+          gateway_mode: string
+          invoice_id?: string | null
+          payment_url?: string | null
+          payment_id?: string | null
+          paid_at?: string | null
+        }
+        Update: {
+          id?: string
+          created_at?: string
+          updated_at?: string
+          user_id?: string
+          trainer_id?: string
+          starts_at?: string
+          ends_at?: string
+          payment_status?: string
+          payment_claimed_at?: string | null
+          price_kwd?: number
+          hold_expires_at?: string
+          gateway_mode?: string
+          invoice_id?: string | null
+          payment_url?: string | null
+          payment_id?: string | null
+          paid_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pt_bookings_trainer_id_fkey"
+            columns: ["trainer_id"]
+            isOneToOne: false
+            referencedRelation: "trainers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string

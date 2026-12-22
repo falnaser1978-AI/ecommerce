@@ -16,8 +16,10 @@
 //                                             that user's user_roles row; never your own)
 //     { action: "set-paused", userId, paused } pause (can't sign in; Supabase ban) or resume
 //                                             an account (not yourself, not an admin)
-//     { action: "delete-user", userId }       delete an account with no workout data
-//                                             (not yourself, not an admin)
+//     { action: "reset-password", userId, password }  set a new password and sign the account
+//                                             out everywhere (not yourself, not an admin)
+//     { action: "delete-user", userId }       delete an account with no workout data and no
+//                                             PT bookings (not yourself, not an admin)
 //     { action: "workouts", userId }          that user's workouts, sets and photos
 //     { action: "upload-url", userId, workoutId, setId?, ext }
 //                                             a one-time link to upload one photo into
@@ -25,7 +27,7 @@
 //                                             <userId>/sets/<setId> for a set photo)
 //     { action: "link-photo", userId, setId, path }   set that set's progress_photo_url
 //     { action: "delete-photo", userId, path }        delete one photo under <userId>/
-// - Output: { users } | { user } (create/invite/set-role) | { deletedUser } | { workouts } | { path, token } | { url } | { deleted }
+// - Output: { users } | { user } (create/invite/set-role/set-paused/reset-password) | { deletedUser } | { workouts } | { path, token } | { url } | { deleted }
 //           or { error } with a 4xx/5xx status.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -43,6 +45,7 @@ function reply(body: Record<string, unknown>, status = 200) {
   });
 }
 
+const MIN_PASSWORD = 6;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PHOTOS = "progress-photos";
@@ -145,7 +148,9 @@ Deno.serve(async (req) => {
 
   if (body.action === "create") {
     const password = body.password ?? "";
-    if (password.length < 6) return reply({ error: "Password must be at least 6 characters." }, 400);
+    if (password.length < MIN_PASSWORD) {
+      return reply({ error: `Password must be at least ${MIN_PASSWORD} characters.` }, 400);
+    }
     const { data, error } = await admin.auth.admin.createUser({
       email,
       password,
@@ -201,6 +206,28 @@ Deno.serve(async (req) => {
     return reply({ user: shape(data.user as AuthUser, admins) });
   }
 
+  if (body.action === "reset-password") {
+    const password = body.password ?? "";
+    if (typeof password !== "string" || password.length < MIN_PASSWORD) {
+      return reply({ error: `Password must be at least ${MIN_PASSWORD} characters.` }, 400);
+    }
+    if (userId === who.user.id) return reply({ error: "You can't reset your own password here." }, 400);
+    // Otherwise one admin could take over another admin's account.
+    if (admins.has(userId)) {
+      return reply({ error: "An admin's password can't be reset. Change their role to User first." }, 400);
+    }
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
+    if (targetError || !target.user) return reply({ error: "No such user." }, 404);
+    // Supabase signs the account out everywhere when its password changes. An invited account
+    // is confirmed too, or the new password wouldn't work.
+    const { data, error } = await admin.auth.admin.updateUserById(userId, {
+      password,
+      ...(target.user.email_confirmed_at ? {} : { email_confirm: true }),
+    });
+    if (error) return reply({ error: error.message }, 400);
+    return reply({ user: shape(data.user as AuthUser, admins) });
+  }
+
   if (body.action === "delete-user") {
     if (userId === who.user.id) return reply({ error: "You can't delete your own account." }, 400);
     if (admins.has(userId)) {
@@ -209,15 +236,25 @@ Deno.serve(async (req) => {
     const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
     if (targetError || !target.user) return reply({ error: "No such user." }, 404);
     // Deleting a user cascades to their sets and records; exercise data is never removed.
-    const [sets, records] = await Promise.all([
+    // PT bookings are payment history, so they are kept too.
+    const [sets, records, bookings] = await Promise.all([
       admin.from("workout_sets").select("id", { count: "exact", head: true }).eq("user_id", userId),
       admin.from("personal_records").select("id", { count: "exact", head: true }).eq("user_id", userId),
+      admin.from("pt_bookings").select("id", { count: "exact", head: true }).eq("user_id", userId),
     ]);
-    if (sets.error || records.error) return reply({ error: "Could not check the user's workouts." }, 500);
+    if (sets.error || records.error || bookings.error) {
+      return reply({ error: "Could not check the user's data." }, 500);
+    }
     if ((sets.count ?? 0) > 0 || (records.count ?? 0) > 0) {
       return reply({
         error: `${target.user.email} has ${sets.count} sets and ${records.count} records. ` +
           "Accounts with workout data can't be deleted, so no exercise data is lost.",
+      }, 409);
+    }
+    if ((bookings.count ?? 0) > 0) {
+      return reply({
+        error: `${target.user.email} has ${bookings.count} PT bookings. ` +
+          "Accounts with bookings can't be deleted, so no payment history is lost. Pause them instead.",
       }, 409);
     }
     const { error } = await admin.auth.admin.deleteUser(userId);

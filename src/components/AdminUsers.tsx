@@ -32,9 +32,9 @@ function when(iso: string | null) {
 }
 
 /**
- * Admin-only "Users" view: lists every account and adds new ones, through the
- * admin-users Edge Function (the service-role key stays on the server).
- * Users are never deleted here.
+ * Admin-only "Users" view: lists every account, adds new ones, resets passwords, pauses and
+ * deletes, through the admin-users Edge Function (the service-role key stays on the server).
+ * The function refuses to delete an account with workouts or PT bookings.
  */
 export default function AdminUsers({ myId }: { myId: string }) {
   const [users, setUsers] = useState<User[] | null>(null);
@@ -53,6 +53,46 @@ export default function AdminUsers({ myId }: { myId: string }) {
   } | null>(null);
 
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null); // user id
+  const [resetting, setResetting] = useState<User | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+
+  function openReset(u: User | null) {
+    setResetting(u);
+    setNewPassword("");
+    setRoleMessage(null);
+  }
+
+  async function resetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    const u = resetting;
+    if (!u) return;
+    setRoleBusy(u.id);
+    setRoleMessage(null);
+    try {
+      const data = await callAdmin({
+        action: "reset-password",
+        userId: u.id,
+        password: newPassword,
+      });
+      setUsers(
+        (list) =>
+          list?.map((x) => (x.id === u.id && data.user ? data.user : x)) ??
+          list,
+      );
+      openReset(null);
+      setRoleMessage({
+        ok: true,
+        text: `New password set for ${u.email}. They were signed out everywhere. Share it with them privately.`,
+      });
+    } catch (e) {
+      setRoleMessage({
+        ok: false,
+        text: `Couldn't reset the password of ${u.email}: ${(e as Error).message}`,
+      });
+    } finally {
+      setRoleBusy(null);
+    }
+  }
 
   async function setPaused(u: User, paused: boolean) {
     setRoleBusy(u.id);
@@ -91,6 +131,7 @@ export default function AdminUsers({ myId }: { myId: string }) {
       await callAdmin({ action: "delete-user", userId: u.id });
       setUsers((list) => list?.filter((x) => x.id !== u.id) ?? list);
       if (viewing?.id === u.id) setViewing(null);
+      if (resetting?.id === u.id) openReset(null);
       setRoleMessage({ ok: true, text: `Deleted ${u.email}.` });
     } catch (e) {
       setRoleMessage({
@@ -319,6 +360,54 @@ export default function AdminUsers({ myId }: { myId: string }) {
             </p>
           )}
 
+          {resetting && (
+            <form
+              onSubmit={resetPassword}
+              className="space-y-3 rounded-lg border border-line bg-surface p-4"
+            >
+              <label className="block space-y-1">
+                <span className="text-sm font-medium">
+                  New password for {resetting.email}
+                </span>
+                {/* Shown as typed: the admin has to pass it on. */}
+                <input
+                  key={resetting.id}
+                  type="text"
+                  required
+                  minLength={6}
+                  autoFocus
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className={input}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </label>
+              <p className="text-xs text-zinc-500">
+                At least 6 characters. Their old password stops working and they
+                are signed out everywhere.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={roleBusy === resetting.id}
+                  className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-ink/80 disabled:opacity-50"
+                >
+                  {roleBusy === resetting.id ? "Saving…" : "Set password"}
+                </button>
+                <button
+                  type="button"
+                  disabled={roleBusy === resetting.id}
+                  onClick={() => openReset(null)}
+                  className="rounded-md border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
           {users && (
             <div className="overflow-x-auto rounded-lg border border-line bg-surface">
               <table className="w-full text-sm">
@@ -397,6 +486,17 @@ export default function AdminUsers({ myId }: { myId: string }) {
                         >
                           Workouts
                         </button>
+                        {u.id !== myId && !u.isAdmin && (
+                          <button
+                            type="button"
+                            disabled={roleBusy === u.id}
+                            onClick={() => openReset(u)}
+                            title="Set a new password for this account"
+                            className="ml-1 rounded-md border border-zinc-300 px-2.5 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800 disabled:opacity-40"
+                          >
+                            Reset password
+                          </button>
+                        )}
                         {u.id !== myId && (!u.isAdmin || u.paused) && (
                           <button
                             type="button"
@@ -439,7 +539,7 @@ export default function AdminUsers({ myId }: { myId: string }) {
                               <button
                                 type="button"
                                 onClick={() => setConfirmDelete(u.id)}
-                                title="Delete this account. Only accounts with no workouts can be deleted."
+                                title="Delete this account. Only accounts with no workouts and no PT bookings can be deleted."
                                 className="rounded-md border border-red-300 px-2.5 py-1 text-xs text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
                               >
                                 Delete

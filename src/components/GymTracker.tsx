@@ -19,13 +19,16 @@ import {
   workoutsToKg,
   workoutVolume,
 } from "@/lib/gym";
+import { returnedBookingId } from "@/lib/ptApi";
 import { withUuids } from "@/lib/rows";
+import AdminBookings from "./AdminBookings";
 import AdminUsers from "./AdminUsers";
 import AllSets from "./AllSets";
 import AuthScreen from "./AuthScreen";
 import Logo from "./Logo";
 import TodaySuggestion from "./TodaySuggestion";
 import NeglectedMuscles from "./NeglectedMuscles";
+import PtSessions from "./PtSessions";
 import WorkoutEditor from "./WorkoutEditor";
 
 /** Shows the sign-in screen until there is a session, then the tracker. */
@@ -58,7 +61,10 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
     dismissLocal,
   } = useGymStore(userId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [view, setView] = useState<"workouts" | "sets" | "users">("workouts");
+  const [view, setView] = useState<"workouts" | "sets" | "pt" | "bookings" | "users">(() =>
+    // Coming back from the payment page. Tracker only ever renders in the browser.
+    returnedBookingId() ? "pt" : "workouts",
+  );
   const isAdmin = useIsAdmin(userId);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -233,13 +239,14 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
       <div
         role="tablist"
         aria-label="View"
-        className="mb-4 inline-flex overflow-hidden rounded-md border border-zinc-300 text-sm dark:border-zinc-700"
+        className="mb-4 inline-flex max-w-full overflow-x-auto rounded-md border border-zinc-300 text-sm dark:border-zinc-700"
       >
         {(
           [
             ["workouts", "Workouts"],
             ["sets", "All sets"],
-            ...(isAdmin ? ([["users", "Users"]] as const) : []),
+            ["pt", "PT sessions"],
+            ...(isAdmin ? ([["bookings", "Bookings"], ["users", "Users"]] as const) : []),
           ] as const
         ).map(([v, label]) => (
           <button
@@ -247,7 +254,7 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
             role="tab"
             aria-selected={view === v}
             onClick={() => setView(v)}
-            className={`px-4 py-1.5 ${
+            className={`shrink-0 px-4 py-1.5 ${
               view === v
                 ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                 : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
@@ -260,6 +267,10 @@ function Tracker({ userId, email }: { userId: string; email: string }) {
 
       {view === "users" && isAdmin ? (
         <AdminUsers myId={userId} />
+      ) : view === "bookings" && isAdmin ? (
+        <AdminBookings />
+      ) : view === "pt" ? (
+        <PtSessions userId={userId} />
       ) : loadError ? (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
           Couldn&apos;t load your workouts: {loadError}

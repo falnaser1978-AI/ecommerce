@@ -1,0 +1,38 @@
+/* Generated from design/tokens.json by scripts/build-tokens.mjs. Do not edit by hand. */
+
+:root {
+  --background: #ffffff;
+  --foreground: #111111;
+  --ink: #111111;
+  --on-ink: #ffffff;
+  --surface: #f3f3f3;
+  --line: #e2e2e2;
+  --grid: rgba(0, 0, 0, 0.045);
+  --muted: #71717a;
+  --field: #ffffff;
+  --field-border: #d4d4d8;
+  --hover: #f4f4f5;
+  --danger-bg: #fef2f2;
+  --danger-text: #b91c1c;
+  --danger-border: #fca5a5;
+  --grid-size: 40px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+    --ink: #f5f5f5;
+    --on-ink: #0a0a0a;
+    --surface: #151515;
+    --line: #262626;
+    --grid: rgba(255, 255, 255, 0.04);
+    --muted: #71717a;
+    --field: #18181b;
+    --field-border: #3f3f46;
+    --hover: #27272a;
+    --danger-bg: rgba(69, 10, 10, 0.4);
+    --danger-text: #fca5a5;
+    --danger-border: #7f1d1d;
+  }
+}

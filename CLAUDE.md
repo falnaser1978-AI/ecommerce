@@ -44,15 +44,33 @@ personal records.
     in the Users tab (not their own). Edge Function `admin-users` (admins only, service-role key on the server) lists,
     creates and invites users for the "Users" tab, and lets the admin view any user's workouts
     and upload or delete their workout/set photos. It can delete a user only if that account
-    has no sets and no records (deleting a user cascades to them); never yourself or an admin.
+    has no sets, no records (deleting a user cascades to them) and no PT bookings; never
+    yourself or an admin. It can set a new password for a user (`reset-password`; signs them out
+    everywhere); never your own or an admin's.
     It can pause/resume a user (Supabase ban: no sign-in, data kept); never yourself or an admin.
     It never deletes workouts or sets; photo deletes happen only there (no storage delete
     policy for users).
+  - **PT sessions:** `trainers` (6 made-up samples, 3 male and 3 female, 15 KWD), `trainer_hours`
+    (weekly hours, Kuwait time) and `pt_bookings` ("PT sessions" tab, website only). Users can only
+    read. Edge Functions: `pt-sessions` holds a slot, `initiate-payment` (input: only a booking id)
+    opens the MyFatoorah page, `payment-webhook` sets paid/failed after asking MyFatoorah, and
+    `expire-bookings` (pg_cron, every minute) expires the rest. They share `_shared/payments.ts`:
+    redeploy all four when it changes, the last two with verify_jwt off. Every `payment_status`
+    change is logged in `pt_payment_events`. Secrets `MYFATOORAH_API_KEY` and
+    `MYFATOORAH_MODE` (`live` = real money, anything else = test). Bookings change status, never
+    get deleted; an account with bookings can't be deleted. `refund_due` = refund by hand.
+    Admins see everyone's bookings in the read-only "Bookings" tab (`AdminBookings.tsx`, action
+    `admin-list`, admin role checked on the server); it and the customer's screen update live.
   - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown
     first and typed in; the app always shows both kg and lb. Convert at the edges
     (`toKg`, `kgTo`, `formatBoth` in `src/lib/gym.ts`), never store lb.
   - Schema changes go in `supabase/migrations/`. See `DATABASE.md` for the tables and
     `supabase/questions.sql` for saved queries.
+- **Mobile app:** Expo (SDK 58, Expo Router, React Native) in `mobile/`, same Supabase project.
+  Sign-in, log sets, history, unit. Read `mobile/AGENTS.md` and `mobile/README.md` first.
+- **Design system:** `design/tokens.json` is the one source for colours, sizes and fonts in both
+  apps. After editing it run `npm run tokens` (writes `src/app/tokens.css`; don't edit that by
+  hand). The Expo app imports the JSON directly.
 - **Hosting:** Vercel. Pushes to `main` on GitHub (`falnaser1978-AI/ecommerce`) deploy to
   https://ecommerce-two-phi-25.vercel.app.
 - **Test account:** `repforge-test@example.com`, credentials in `.env.test.local`. Its
@@ -67,3 +85,5 @@ personal records.
 - **Delete-guard test user:** `repforge-keep-data@example.com` (not an admin, 1 Squat set, 1
   record), added 17 Dec 2026; credentials in `.env.test.local`. It shows that accounts with
   workout data can't be deleted. Keep it.
+- **Password-reset test user:** `repforge-reset@example.com` (not an admin, no data), added
+  22 Dec 2026; credentials in `.env.test.local`.
