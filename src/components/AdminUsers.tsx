@@ -409,7 +409,7 @@ export default function AdminUsers({ myId }: { myId: string }) {
           )}
 
           {users && (
-            <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+            <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-zinc-500">
                   <tr className="border-b border-line">
