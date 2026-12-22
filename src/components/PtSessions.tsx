@@ -8,8 +8,10 @@ import {
   initiatePayment,
   kwd,
   loadBookings,
+  loadServices,
   loadTrainers,
   returnedBookingId,
+  Service,
   Slot,
   slotDay,
   slotTime,
@@ -26,9 +28,11 @@ const primary =
 const heading = "font-display text-xl uppercase tracking-wide";
 const isOpen = (b: Booking) => ["pending", "awaiting_payment"].includes(b.payment_status);
 
-/** Pick a trainer, a day and a time, confirm, then pay on MyFatoorah's page. */
+/** Pick a service, a trainer, a day and a time, confirm, then pay on MyFatoorah's page. */
 export default function PtSessions({ userId }: { userId: string }) {
   const [trainers, setTrainers] = useState<Trainer[] | null>(null);
+  const [services, setServices] = useState<Service[] | null>(null);
+  const [service, setService] = useState<Service | null>(null);
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [gender, setGender] = useState<"all" | "male" | "female">("all");
   const [trainer, setTrainer] = useState<Trainer | null>(null);
@@ -53,9 +57,10 @@ export default function PtSessions({ userId }: { userId: string }) {
   useEffect(() => {
     if (returnedId) window.history.replaceState(null, "", window.location.pathname);
     let cancelled = false;
-    Promise.all([loadTrainers(), loadBookings(userId)])
-      .then(([list, mine]) => {
+    Promise.all([loadServices(), loadTrainers(), loadBookings(userId)])
+      .then(([offered, list, mine]) => {
         if (cancelled) return;
+        setServices(offered);
         setTrainers(list);
         setBookings(mine);
       })
@@ -113,10 +118,11 @@ export default function PtSessions({ userId }: { userId: string }) {
 
   const book = () =>
     run(async () => {
-      if (!trainer || !slot) return;
+      if (!service || !trainer || !slot) return;
       try {
         const { bookingId } = await callPt<{ bookingId: string }>({
           action: "book",
+          serviceId: service.id,
           trainerId: trainer.id,
           startsAt: slot.starts_at,
         });
@@ -160,7 +166,8 @@ export default function PtSessions({ userId }: { userId: string }) {
       paid: "Payment received. Your session is booked.",
       failed: "Your card was declined and you were not charged. Pick a time to try again.",
       expired: "This wasn't paid in time, so the slot was released. Pick a time to try again.",
-      refund_due: "Your payment arrived after the time was taken by someone else. You are due a refund.",
+      refund_due: "You are owed a refund for this session. The gym is arranging it.",
+      refunded: `Your ${kwd(open.price_kwd)} was refunded. MyFatoorah is sending it to your card, which can take a few days.`,
     };
     return (
       <section aria-labelledby="pt-confirm" className="max-w-xl space-y-4">
@@ -176,6 +183,8 @@ export default function PtSessions({ userId }: { userId: string }) {
             <PaymentBadge status={open.payment_status} />
           </div>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
+            <dt className="text-muted">Service</dt>
+            <dd>{open.services?.name ?? "Session"}</dd>
             <dt className="text-muted">Day</dt>
             <dd>{slotDay(open.starts_at)}</dd>
             <dt className="text-muted">Time</dt>
@@ -225,23 +234,43 @@ export default function PtSessions({ userId }: { userId: string }) {
                 <div>
                   <div className="font-medium">{b.trainers?.full_name ?? "Trainer"}</div>
                   <div className="text-muted">
-                    {slotDay(b.starts_at)}, {slotTime(b.starts_at)} · {kwd(b.price_kwd)}
+                    {b.services?.name ?? "Session"} · {slotDay(b.starts_at)}, {slotTime(b.starts_at)} · {kwd(b.price_kwd)}
                     {b.gateway_mode === "test" && " · test"}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
                   <PaymentBadge status={b.payment_status} />
-                  {isOpen(b) && (
-                    <button onClick={() => setOpenId(b.id)} className={chip(true)}>
-                      Continue
-                    </button>
-                  )}
+                  <button onClick={() => setOpenId(b.id)} className={chip(isOpen(b))}>
+                    {isOpen(b) ? "Continue" : "View"}
+                  </button>
                 </div>
               </li>
             ))}
           </ul>
         </section>
       )}
+
+      <section aria-labelledby="pt-services" className="space-y-3">
+        <h2 id="pt-services" className={heading}>Choose a service</h2>
+        {!services && !error && <p className="text-sm text-muted">Loading services…</p>}
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {(services ?? []).map((s) => (
+            <li key={s.id}>
+              <button
+                aria-pressed={s.id === service?.id}
+                onClick={() => setService(s)}
+                className={`h-full w-full rounded-md border bg-surface p-4 text-left ${
+                  s.id === service?.id ? "border-ink ring-1 ring-ink" : "border-line hover:border-ink"
+                }`}
+              >
+                <span className="block font-medium">{s.name}</span>
+                <span className="mt-1 block text-sm text-muted">{s.description}</span>
+                <span className="mt-3 block text-sm">{kwd(s.price)} for 60 minutes</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section aria-labelledby="pt-trainers" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -270,7 +299,6 @@ export default function PtSessions({ userId }: { userId: string }) {
                   <span className="block font-display text-xl uppercase tracking-wide">{t.full_name}</span>
                   <span className="block text-sm font-medium">{t.specialty}</span>
                   <span className="mt-1 block text-sm text-muted">{t.bio}</span>
-                  <span className="mt-3 block text-sm">{kwd(t.price_kwd)} for 60 minutes</span>
                 </button>
               </li>
             ))}
@@ -317,8 +345,14 @@ export default function PtSessions({ userId }: { userId: string }) {
                   ))}
               </div>
               <p className="text-xs text-muted">Times are in Kuwait time. Crossed-out times are taken.</p>
-              <button onClick={book} disabled={!slot || busy} className={primary}>
-                {busy ? "Holding your time…" : slot ? `Continue with ${slotTime(slot.starts_at)}` : "Pick a time"}
+              <button onClick={book} disabled={!service || !slot || busy} className={primary}>
+                {busy
+                  ? "Holding your time…"
+                  : !service
+                    ? "Choose a service above"
+                    : slot
+                      ? `Continue with ${slotTime(slot.starts_at)}, ${kwd(service.price)}`
+                      : "Pick a time"}
               </button>
             </>
           )}

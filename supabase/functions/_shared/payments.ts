@@ -20,17 +20,18 @@ export const serviceDb = () =>
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-export async function gateway(path: string, body: unknown) {
+export async function gateway(path: string, body: unknown, timeoutMs = 15_000) {
   const res = await fetch(base + path, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.IsSuccess) {
     console.error("MyFatoorah", path, res.status, json?.Message, JSON.stringify(json?.ValidationErrors ?? null));
-    throw new Error("gateway");
+    const why = json?.ValidationErrors?.[0]?.Error ?? json?.Message ?? "";
+    throw new Error("gateway", { cause: why });
   }
   return json.Data;
 }
@@ -52,6 +53,15 @@ export async function askGateway(b: Booking): Promise<{ status: "paid" | "failed
   const declined = tries.some((t) => /^(failed|cancell?ed)$/i.test(t.TransactionStatus ?? ""));
   const running = tries.some((t) => /^(inprogress|authorize)$/i.test(t.TransactionStatus ?? ""));
   return { status: declined && !running ? "failed" : "open", paymentId: null };
+}
+
+/** Is there a refund for this invoice? canceled: only ones MyFatoorah turned down. */
+export async function askRefund(invoiceId: string): Promise<{ state: "none" | "active" | "canceled"; id: string | null }> {
+  const data = await gateway("/v2/GetRefundStatus", { Key: invoiceId, KeyType: "InvoiceId" });
+  const all = (data?.RefundStatusResult ?? []) as { RefundId?: number; RefundStatus?: string }[];
+  const active = all.find((r) => !/^cancell?ed$/i.test(r.RefundStatus ?? ""));
+  if (active) return { state: "active", id: String(active.RefundId) };
+  return { state: all.length ? "canceled" : "none", id: null };
 }
 
 export async function setStatus(

@@ -5,7 +5,8 @@
 // - Callers must be signed in. Bookings are never deleted, only given a new payment_status.
 // - Input (POST JSON):
 //     { action: "slots", trainerId }             next 14 days of slots, with who-booked hidden
-//     { action: "book", trainerId, startsAt }    hold the slot for 20 minutes
+//     { action: "book", serviceId, trainerId, startsAt }   hold the slot for 20 minutes; the
+//                                                price is the service's, from the database
 //     { action: "cancel", bookingId }            let go of an unpaid booking
 //     { action: "admin-list" }                   admins only: everyone's bookings and their history
 // - Output: { slots } | { bookingId } | { status } | { bookings } or { error } with a 4xx/5xx status.
@@ -17,6 +18,7 @@ const HOLD_ERRORS: Record<string, string> = {
   slot_taken: "Someone just took that time. Pick another one.",
   slot_unavailable: "That time isn't available. Pick another one.",
   user_busy: "You already have a session at that time.",
+  service_unavailable: "That service isn't available. Pick another one.",
   too_many_holds: "You have 3 unpaid bookings. Pay or cancel one first.",
 };
 
@@ -36,7 +38,7 @@ Deno.serve(async (req) => {
   if (banned && new Date(banned) > new Date()) return reply({ error: "Your account is paused." }, 403);
 
   const body = await req.json().catch(() => null) as
-    { action?: string; trainerId?: string; startsAt?: string; bookingId?: string } | null;
+    { action?: string; serviceId?: string; trainerId?: string; startsAt?: string; bookingId?: string } | null;
   if (!body) return reply({ error: "Send a JSON body." }, 400);
 
   try {
@@ -49,10 +51,11 @@ Deno.serve(async (req) => {
 
     if (body.action === "book") {
       if (!UUID.test(body.trainerId ?? "")) return reply({ error: "Pick a trainer." }, 400);
+      if (body.serviceId !== undefined && !UUID.test(body.serviceId)) return reply({ error: "Pick a service." }, 400);
       const starts = new Date(body.startsAt ?? "");
       if (isNaN(starts.getTime())) return reply({ error: "Pick a time." }, 400);
       const { data, error } = await db.rpc("pt_hold_slot", {
-        p_user: userId, p_trainer: body.trainerId, p_starts_at: starts.toISOString(), p_mode: mode,
+        p_user: userId, p_trainer: body.trainerId, p_starts_at: starts.toISOString(), p_mode: mode, p_service: body.serviceId,
       }).single();
       if (error) {
         if (HOLD_ERRORS[error.message]) return reply({ error: HOLD_ERRORS[error.message] }, 409);
@@ -86,9 +89,9 @@ Deno.serve(async (req) => {
 
       const [rows, users] = await Promise.all([
         db.from("pt_bookings")
-          .select("id, user_id, starts_at, ends_at, payment_status, price_kwd, gateway_mode, invoice_id, trainers(full_name), pt_payment_events(id, created_at, old_status, new_status, actor, actor_user_id, note)")
+          .select("id, user_id, starts_at, ends_at, payment_status, price_kwd, gateway_mode, invoice_id, trainers(full_name), services(name), payment_events(id, created_at, old_status, new_status, source, actor_user_id, note)")
           .order("starts_at", { ascending: false })
-          .order("id", { referencedTable: "pt_payment_events" })
+          .order("id", { referencedTable: "payment_events" })
           .limit(ADMIN_LIMIT),
         db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
       ]);
@@ -98,11 +101,12 @@ Deno.serve(async (req) => {
       return reply({
         mode,
         limited: rows.data.length === ADMIN_LIMIT,
-        bookings: rows.data.map(({ user_id, trainers, pt_payment_events, ...b }) => ({
+        bookings: rows.data.map(({ user_id, trainers, services, payment_events, ...b }) => ({
           ...b,
           customer: emails.get(user_id) ?? "Unknown account",
           trainer: (trainers as unknown as { full_name: string } | null)?.full_name ?? "Trainer",
-          history: pt_payment_events.map(({ actor_user_id, ...e }) => ({
+          service: (services as unknown as { name: string } | null)?.name ?? "Session",
+          history: payment_events.map(({ actor_user_id, ...e }) => ({
             ...e, who: actor_user_id ? emails.get(actor_user_id) ?? null : null,
           })),
         })),

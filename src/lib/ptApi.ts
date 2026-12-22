@@ -1,6 +1,6 @@
 /**
  * Browser side of PT sessions. Slots and booking go through the pt-sessions Edge Function and
- * paying through initiate-payment; trainers and the user's own bookings are read straight from
+ * paying through initiate-payment; services, trainers and the user's own bookings are read straight from
  * the tables. Nothing here can mark a booking paid: only the payment webhook does.
  */
 import { createClient } from "@/lib/supabase/client";
@@ -11,8 +11,9 @@ export type Trainer = {
   gender: string;
   specialty: string;
   bio: string;
-  price_kwd: number;
 };
+/** What is booked. price is in KWD; the server charges its own copy, never this one. */
+export type Service = { id: string; name: string; description: string; price: number };
 export type Slot = { starts_at: string; ends_at: string; available: boolean };
 export type Booking = {
   id: string;
@@ -24,6 +25,7 @@ export type Booking = {
   hold_expires_at: string;
   gateway_mode: string;
   trainers: { full_name: string } | null;
+  services: { name: string } | null;
 };
 
 /** One row of the admin Bookings tab (the admin-list action). */
@@ -37,12 +39,13 @@ export type AdminBooking = {
   invoice_id: string | null;
   customer: string;
   trainer: string;
+  service: string;
   history: {
     id: number;
     created_at: string;
     old_status: string | null;
     new_status: string;
-    actor: string;
+    source: string;
     who: string | null;
     note: string | null;
   }[];
@@ -69,10 +72,24 @@ export const callPt = <T>(body: Record<string, unknown>) => call<T>("pt-sessions
 export const initiatePayment = (bookingId: string) =>
   call<{ paymentUrl: string }>("initiate-payment", { bookingId });
 
+/** Admins only: refund a paid booking in full. */
+export const refundPayment = (bookingId: string) =>
+  call<{ status: string }>("refund-payment", { bookingId });
+
+export async function loadServices(): Promise<Service[]> {
+  const { data, error } = await createClient()
+    .from("services")
+    .select("id, name, description, price")
+    .eq("is_active", true)
+    .order("sort_order");
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 export async function loadTrainers(): Promise<Trainer[]> {
   const { data, error } = await createClient()
     .from("trainers")
-    .select("id, full_name, gender, specialty, bio, price_kwd")
+    .select("id, full_name, gender, specialty, bio")
     .eq("is_active", true)
     .order("sort_order");
   if (error) throw new Error(error.message);
@@ -83,7 +100,7 @@ export async function loadBookings(userId: string): Promise<Booking[]> {
   const { data, error } = await createClient()
     .from("pt_bookings")
     .select(
-      "id, created_at, starts_at, ends_at, payment_status, price_kwd, hold_expires_at, gateway_mode, trainers(full_name)",
+      "id, created_at, starts_at, ends_at, payment_status, price_kwd, hold_expires_at, gateway_mode, trainers(full_name), services(name)",
     )
     .eq("user_id", userId) // an admin may read everyone's
     .neq("payment_status", "cancelled")

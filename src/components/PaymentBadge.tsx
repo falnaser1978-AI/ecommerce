@@ -5,6 +5,7 @@ const STATES: Record<string, { label: string; look: string }> = {
   failed: { label: "Failed", look: "bg-red-700 text-white" },
   expired: { label: "Expired", look: "border border-zinc-400 text-zinc-600 dark:border-zinc-500 dark:text-zinc-300" },
   cancelled: { label: "Cancelled", look: "border border-zinc-400 text-zinc-600 dark:border-zinc-500 dark:text-zinc-300" },
+  refunded: { label: "Refunded", look: "bg-blue-700 text-white" },
   refund_due: { label: "Refund due", look: "bg-purple-700 text-white" },
 };
 

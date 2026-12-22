@@ -52,6 +52,39 @@ export type Database = {
         }
         Relationships: []
       }
+      services: {
+        Row: {
+          id: string
+          created_at: string
+          updated_at: string
+          name: string
+          description: string
+          price: number
+          is_active: boolean
+          sort_order: number
+        }
+        Insert: {
+          id?: string
+          created_at?: string
+          updated_at?: string
+          name: string
+          description?: string
+          price: number
+          is_active?: boolean
+          sort_order?: number
+        }
+        Update: {
+          id?: string
+          created_at?: string
+          updated_at?: string
+          name?: string
+          description?: string
+          price?: number
+          is_active?: boolean
+          sort_order?: number
+        }
+        Relationships: []
+      }
       pt_bookings: {
         Row: {
           id: string
@@ -59,6 +92,7 @@ export type Database = {
           updated_at: string
           user_id: string
           trainer_id: string
+          service_id: string
           starts_at: string
           ends_at: string
           payment_status: string
@@ -70,6 +104,9 @@ export type Database = {
           payment_url: string | null
           payment_id: string | null
           paid_at: string | null
+          refund_claimed_at: string | null
+          refund_id: string | null
+          refunded_at: string | null
         }
         Insert: {
           id?: string
@@ -77,6 +114,7 @@ export type Database = {
           updated_at?: string
           user_id: string
           trainer_id: string
+          service_id: string
           starts_at: string
           ends_at: string
           payment_status?: string
@@ -88,6 +126,9 @@ export type Database = {
           payment_url?: string | null
           payment_id?: string | null
           paid_at?: string | null
+          refund_claimed_at?: string | null
+          refund_id?: string | null
+          refunded_at?: string | null
         }
         Update: {
           id?: string
@@ -95,6 +136,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
           trainer_id?: string
+          service_id?: string
           starts_at?: string
           ends_at?: string
           payment_status?: string
@@ -106,8 +148,18 @@ export type Database = {
           payment_url?: string | null
           payment_id?: string | null
           paid_at?: string | null
+          refund_claimed_at?: string | null
+          refund_id?: string | null
+          refunded_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "pt_bookings_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "pt_bookings_trainer_id_fkey"
             columns: ["trainer_id"]

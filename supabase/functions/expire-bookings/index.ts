@@ -21,10 +21,10 @@ Deno.serve(async (req) => {
     try {
       const now = b.invoice_id && b.gateway_mode === mode ? await askGateway(b as Booking) : null;
       if (now?.status === "paid") {
-        return await setStatus(db, b.id, "paid", "expiry-job", { note: "Paid, but no webhook came", paymentId: now.paymentId });
+        return await setStatus(db, b.id, "paid", "cron", { note: "Paid, but no webhook came", paymentId: now.paymentId });
       }
-      if (now?.status === "failed") return await setStatus(db, b.id, "failed", "expiry-job", { note: "Declined, but no webhook came" });
-      return await setStatus(db, b.id, "expired", "expiry-job", {
+      if (now?.status === "failed") return await setStatus(db, b.id, "failed", "cron", { note: "Declined, but no webhook came" });
+      return await setStatus(db, b.id, "expired", "cron", {
         note: b.payment_status === "pending" ? "Hold ran out" : "Checkout abandoned",
       });
     } catch (e) {

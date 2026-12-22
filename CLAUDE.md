@@ -50,16 +50,19 @@ personal records.
     It can pause/resume a user (Supabase ban: no sign-in, data kept); never yourself or an admin.
     It never deletes workouts or sets; photo deletes happen only there (no storage delete
     policy for users).
-  - **PT sessions:** `trainers` (6 made-up samples, 3 male and 3 female, 15 KWD), `trainer_hours`
+  - **PT sessions:** `services` (4 samples; `price` in KWD is what gets charged), `trainers`
+    (6 made-up samples, 3 male and 3 female), `trainer_hours`
     (weekly hours, Kuwait time) and `pt_bookings` ("PT sessions" tab, website only). Users can only
     read. Edge Functions: `pt-sessions` holds a slot, `initiate-payment` (input: only a booking id)
     opens the MyFatoorah page, `payment-webhook` sets paid/failed after asking MyFatoorah, and
-    `expire-bookings` (pg_cron, every minute) expires the rest. They share `_shared/payments.ts`:
-    redeploy all four when it changes, the last two with verify_jwt off. Every `payment_status`
-    change is logged in `pt_payment_events`. Secrets `MYFATOORAH_API_KEY` and
+    `expire-bookings` (pg_cron, every minute) expires the rest. `refund-payment` (admins only) refunds
+    in full. They share `_shared/payments.ts`: redeploy all five when it changes, `payment-webhook`
+    and `expire-bookings` with verify_jwt off. Every `payment_status`
+    change is logged in `payment_events` with its `source`. Secrets `MYFATOORAH_API_KEY` and
     `MYFATOORAH_MODE` (`live` = real money, anything else = test). Bookings change status, never
-    get deleted; an account with bookings can't be deleted. `refund_due` = refund by hand.
-    Admins see everyone's bookings in the read-only "Bookings" tab (`AdminBookings.tsx`, action
+    get deleted; an account with bookings can't be deleted. `refund_due` = money owed back; `refunded` = MyFatoorah
+    accepted the refund (it needs refund balance in the MyFatoorah account).
+    Admins see everyone's bookings in the "Bookings" tab (refund button, payment history; `AdminBookings.tsx`, action
     `admin-list`, admin role checked on the server); it and the customer's screen update live.
   - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown
     first and typed in; the app always shows both kg and lb. Convert at the edges

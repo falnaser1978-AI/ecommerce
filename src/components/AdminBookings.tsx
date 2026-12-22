@@ -2,22 +2,24 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useBookingChanges } from "@/hooks/useBookingChanges";
-import { AdminBooking, callPt, kwd, slotDay, slotTime } from "@/lib/ptApi";
+import { AdminBooking, callPt, kwd, refundPayment, slotDay, slotTime } from "@/lib/ptApi";
 import PaymentBadge, { paymentLabel } from "./PaymentBadge";
 
 type Result = { bookings: AdminBooking[]; mode: string; limited: boolean };
 
-const ACTORS: Record<string, string> = {
+const SOURCES: Record<string, string> = {
   customer: "Customer",
   "initiate-payment": "Payment page opened",
   webhook: "MyFatoorah webhook",
-  "expiry-job": "Expiry job",
+  cron: "Expiry job (cron)",
+  refund: "Refund by admin",
   migration: "Before the log",
 };
 
 const FILTERS = [
   ["paid", "Paid"],
   ["open", "Not paid yet"],
+  ["refunded", "Refunded"],
   ["refund_due", "Refund due"],
   ["other", "Not completed"],
   ["all", "All"],
@@ -38,9 +40,9 @@ const chip = (on: boolean) =>
   }`;
 
 /**
- * Admin-only "Bookings" view: who booked which trainer, when, and whether they paid. Read-only,
- * and it updates by itself when a payment comes in.
- * The pt-sessions Edge Function checks the admin role; hiding the tab is not the protection.
+ * Admin-only "Bookings" view: who booked which trainer, when, whether they paid, and the full
+ * payment history. A paid booking can be refunded. Updates by itself when a payment comes in.
+ * The pt-sessions and refund-payment Edge Functions check the admin role; hiding the tab is not the protection.
  */
 export default function AdminBookings() {
   const [result, setResult] = useState<Result | null>(null);
@@ -51,6 +53,21 @@ export default function AdminBookings() {
   const [when, setWhen] = useState<"upcoming" | "past">("upcoming");
   const [filter, setFilter] = useState<Filter>("all");
   const [trainer, setTrainer] = useState("");
+  const [confirming, setConfirming] = useState<string | null>(null); // booking id
+  const [refunding, setRefunding] = useState(false);
+
+  const refund = async (b: AdminBooking) => {
+    setRefunding(true);
+    setError("");
+    try {
+      await refundPayment(b.id);
+    } catch (e) {
+      setError(`Couldn't refund ${b.customer}: ${(e as Error).message}`);
+    }
+    setRefunding(false);
+    setConfirming(null);
+    setReload((n) => n + 1);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -59,7 +76,6 @@ export default function AdminBookings() {
         if (cancelled) return;
         setResult(r);
         setLoadedAt(Date.now());
-        setError("");
       })
       .catch((e: Error) => {
         if (!cancelled) setError(`Couldn't load the bookings: ${e.message}`);
@@ -112,6 +128,7 @@ export default function AdminBookings() {
         <button
           onClick={() => {
             setBusy(true);
+            setError("");
             setReload((n) => n + 1);
           }}
           disabled={busy}
@@ -187,7 +204,10 @@ export default function AdminBookings() {
                       <span className="tabular-nums">
                         {slotTime(b.starts_at)} – {slotTime(b.ends_at)}
                       </span>
-                      <span className="font-medium">{b.trainer}</span>
+                      <span>
+                        <span className="block font-medium">{b.trainer}</span>
+                        <span className="block text-muted">{b.service}</span>
+                      </span>
                       <span className="min-w-0 break-words">{b.customer}</span>
                       <span className="sm:text-right">
                         <PaymentBadge status={b.payment_status} />
@@ -197,14 +217,45 @@ export default function AdminBookings() {
                           {b.gateway_mode === "test" && " · test"}
                         </span>
                       </span>
+                      {["paid", "refund_due"].includes(b.payment_status) && b.gateway_mode === result.mode && (
+                        <div className="flex flex-wrap items-center gap-2 text-xs sm:col-span-4 sm:justify-end">
+                          {confirming === b.id ? (
+                            <>
+                              <span>Refund {kwd(b.price_kwd)} to {b.customer}? This can&apos;t be undone here.</span>
+                              <button
+                                onClick={() => refund(b)}
+                                disabled={refunding}
+                                className="rounded-md bg-red-700 px-2.5 py-1 font-medium text-white hover:bg-red-800 disabled:opacity-40"
+                              >
+                                {refunding ? "Refunding…" : "Yes, refund"}
+                              </button>
+                              <button
+                                onClick={() => setConfirming(null)}
+                                disabled={refunding}
+                                className="rounded-md border border-line px-2.5 py-1 hover:border-ink disabled:opacity-40"
+                              >
+                                Keep
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              onClick={() => setConfirming(b.id)}
+                              disabled={refunding}
+                              className="rounded-md border border-line px-2.5 py-1 hover:border-ink disabled:opacity-40"
+                            >
+                              Refund
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <details className="text-xs text-muted sm:col-span-4">
-                        <summary className="cursor-pointer">History</summary>
-                        <ol className="mt-2 space-y-1">
+                        <summary className="cursor-pointer">Payment history ({b.history.length})</summary>
+                        <ol tabIndex={0} aria-label="Payment history" className="mt-2 max-h-40 space-y-1 overflow-y-auto">
                           {b.history.map((h) => (
                             <li key={h.id}>
                               {slotDay(h.created_at)}, {slotTime(h.created_at)}:{" "}
                               {h.old_status ? `${paymentLabel(h.old_status)} → ` : ""}
-                              {paymentLabel(h.new_status)}. {ACTORS[h.actor] ?? h.actor}
+                              {paymentLabel(h.new_status)}. {SOURCES[h.source] ?? h.source}
                               {h.who && ` (${h.who})`}
                               {h.note && `. ${h.note}`}
                             </li>
@@ -218,7 +269,7 @@ export default function AdminBookings() {
             ))
           )}
           <p className="text-xs text-muted">
-            Times are in Kuwait time. Refund in MyFatoorah, using the invoice number.
+            Times are in Kuwait time. MyFatoorah sends refunds to the card, which can take a few days.
             {result.limited && " Showing the latest 500 bookings."}
           </p>
         </>

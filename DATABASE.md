@@ -495,12 +495,16 @@ that holds each personal record with ⭐ (it joins each set to its record throug
 Editing RPE and uploading videos aren't in the app yet. Saving from the app leaves RPE and
 video values untouched and fills `record_id` automatically.
 
-## PT sessions: `trainers`, `trainer_hours`, `pt_bookings`
+## PT sessions: `services`, `trainers`, `trainer_hours`, `pt_bookings`, `payment_events`
 
-- **`trainers`**: name, gender, specialty, bio, `price_kwd`, `is_active` (set to false to hide one).
+- **`services`**: what a customer books: name, description, `price` (KWD), `is_active`. The price
+  charged comes from here. To change one, update the row; bookings already made keep their price.
+  Every service is 60 minutes and every trainer offers all of them.
+- **`trainers`**: name, gender, specialty, bio, `is_active` (set to false to hide one).
+  `price_kwd` is no longer used.
 - **`trainer_hours`**: weekly hours per trainer in Kuwait time (`weekday` 0 = Sunday). The
   database cuts them into 60-minute slots for the next 14 days (`pt_slots`).
-- **`pt_bookings`**: one row per booking, with the price at the time of booking, the MyFatoorah
+- **`pt_bookings`**: one row per booking, with its `service_id`, the price at the time of booking, the MyFatoorah
   `invoice_id` and a `payment_status`:
 
 | `payment_status` | Badge | Meaning |
@@ -511,11 +515,13 @@ video values untouched and fills `record_id` automatically.
 | `failed` | red | Card declined; the slot is free again |
 | `expired` | outline | Not paid in time; the slot is free again |
 | `cancelled` | outline | Cancelled by the customer before paying |
-| `refund_due` | purple | Paid too late and the slot was gone: refund it in MyFatoorah |
+| `refund_due` | purple | Money owed back: paid too late and the slot was gone, or MyFatoorah cancelled a refund |
+| `refunded` | blue | MyFatoorah accepted the full refund. Its team pays it out, so the money can take days |
 
-- **`pt_payment_events`**: the audit log. A trigger adds one row for every `payment_status` change:
-  when, old and new status, who (`actor`, and the user if there is one) and a note. Nobody can
-  write to it directly; admins read it as "History" in the Bookings tab.
+- **`payment_events`**: the audit log. A trigger adds one row for every `payment_status` change:
+  when, old and new status, `source` (`webhook`, `cron`, `refund`, `customer`, `initiate-payment`,
+  `migration`, or `sql:<role>` for a change by hand), the user if there is one, and a note. App users
+  can't read or write it directly; admins see it as "Payment history" in the Bookings tab.
 
 Who may change `payment_status` (a trigger refuses any other step):
 
@@ -523,9 +529,10 @@ Who may change `payment_status` (a trigger refuses any other step):
 |---|---|---|
 | `pt-sessions` | user | Holds a slot (`pending`), cancels, lists bookings for admins |
 | `initiate-payment` | user | Takes only `{ bookingId }`, reads the price from the database, opens the payment page (`awaiting_payment`). A double tap gets the same page |
-| `payment-webhook` | none | Called by MyFatoorah. Believes nothing in the message: asks MyFatoorah, then sets `paid` or `failed`. Repeats change nothing |
+| `payment-webhook` | none | Called by MyFatoorah. Believes nothing in the message: asks MyFatoorah, then sets `paid` or `failed`. Repeats change nothing. If MyFatoorah cancels a refund, sets `refund_due` |
 | `expire-bookings` | cron secret in Vault | Every minute (pg_cron job `pt-expire-bookings`). Asks MyFatoorah first, so a payment whose webhook got lost still becomes `paid`; otherwise `expired` |
+| `refund-payment` | admin | Takes only `{ bookingId }`. Asks MyFatoorah for a full refund, then sets `refunded`. Repeated clicks make one refund; a refused refund changes nothing |
 
 Two unique indexes stop double-booking: one live booking per trainer and time, and per user and
-time. Users can read trainers and their own bookings, admins can read all bookings, and neither can
+time. Users can read services, trainers and their own bookings, admins can read all bookings, and neither can
 write. Both screens update live through Supabase Realtime, which follows the same read rules.
