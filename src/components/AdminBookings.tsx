@@ -55,14 +55,15 @@ export default function AdminBookings() {
   const [trainer, setTrainer] = useState("");
   const [confirming, setConfirming] = useState<string | null>(null); // booking id
   const [refunding, setRefunding] = useState(false);
+  const [refundError, setRefundError] = useState<{ id: string; text: string } | null>(null);
 
   const refund = async (b: AdminBooking) => {
     setRefunding(true);
-    setError("");
+    setRefundError(null);
     try {
       await refundPayment(b.id);
     } catch (e) {
-      setError(`Couldn't refund ${b.customer}: ${(e as Error).message}`);
+      setRefundError({ id: b.id, text: (e as Error).message });
     }
     setRefunding(false);
     setConfirming(null);
@@ -247,6 +248,11 @@ export default function AdminBookings() {
                             </button>
                           )}
                         </div>
+                      )}
+                      {refundError?.id === b.id && (
+                        <p role="alert" className="rounded-md border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger-text sm:col-span-4">
+                          {refundError.text}
+                        </p>
                       )}
                       <details className="text-xs text-muted sm:col-span-4">
                         <summary className="cursor-pointer">Payment history ({b.history.length})</summary>

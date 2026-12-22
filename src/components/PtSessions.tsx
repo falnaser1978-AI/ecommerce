@@ -259,13 +259,13 @@ export default function PtSessions({ userId }: { userId: string }) {
               <button
                 aria-pressed={s.id === service?.id}
                 onClick={() => setService(s)}
-                className={`h-full w-full rounded-md border bg-surface p-4 text-left ${
+                className={`flex h-full w-full flex-col rounded-md border bg-surface p-4 text-left ${
                   s.id === service?.id ? "border-ink ring-1 ring-ink" : "border-line hover:border-ink"
                 }`}
               >
                 <span className="block font-medium">{s.name}</span>
                 <span className="mt-1 block text-sm text-muted">{s.description}</span>
-                <span className="mt-3 block text-sm">{kwd(s.price)} for 60 minutes</span>
+                <span className="mt-auto block pt-3 text-sm">{kwd(s.price)} for 60 minutes</span>
               </button>
             </li>
           ))}
