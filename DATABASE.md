@@ -533,6 +533,10 @@ Who may change `payment_status` (a trigger refuses any other step):
 | `expire-bookings` | cron secret in Vault | Every minute (pg_cron job `pt-expire-bookings`). Asks MyFatoorah first, so a payment whose webhook got lost still becomes `paid`; otherwise `expired` |
 | `refund-payment` | admin | Takes only `{ bookingId }`. Asks MyFatoorah for a full refund, then sets `refunded`. Repeated clicks make one refund; a refused refund changes nothing |
 
+When a member deletes their account (Edge Function `delete-account`), their unpaid bookings are
+cancelled and all their bookings stay with `user_id` null. Their id is also cleared from
+`payment_events`. Paid sessions are not refunded automatically.
+
 Two unique indexes stop double-booking: one live booking per trainer and time, and per user and
 time. Users can read services, trainers and their own bookings, admins can read all bookings, and neither can
 write. Both screens update live through Supabase Realtime, which follows the same read rules.

@@ -9,6 +9,9 @@
   tables, no removing exercises or sets through the app or the browser. This covers test
   and sample data too. If a task seems to need a deletion, stop and ask first, and say
   exactly which rows would go.
+  One exception, agreed 27 Dec 2026: a member may delete their own account, with its sets and
+  records, through "Delete account" in the phone app. Don't use it on any account yourself, test
+  accounts included, without asking first.
 - Change data by adding or updating rows (or adding columns), not by deleting.
 - Commit or push only when asked.
 - Keep `.env.local` and `.env.test.local` out of git, and don't repeat the test password.
@@ -60,10 +63,14 @@ personal records.
     and `expire-bookings` with verify_jwt off. Every `payment_status`
     change is logged in `payment_events` with its `source`. Secrets `MYFATOORAH_API_KEY` and
     `MYFATOORAH_MODE` (`live` = real money, anything else = test). Bookings change status, never
-    get deleted; an account with bookings can't be deleted. `refund_due` = money owed back; `refunded` = MyFatoorah
+    get deleted; an admin can't delete an account with bookings. `refund_due` = money owed back; `refunded` = MyFatoorah
     accepted the refund (it needs refund balance in the MyFatoorah account).
     Admins see everyone's bookings in the "Bookings" tab (refund button, payment history; `AdminBookings.tsx`, action
     `admin-list`, admin role checked on the server); it and the customer's screen update live.
+  - **Delete account:** Edge Function `delete-account` (phone app, Account tab; Apple requires it).
+    Only the caller's own account, password asked again, never an admin. Photos, videos, sets and
+    records go; bookings and `payment_events` stay without the member's id (`pt_bookings.user_id`
+    null, shown to admins as "Unknown account"). It refunds nothing.
   - **Units:** `weight` is always stored in kg. The user's unit only picks which unit is shown
     first and typed in; the app always shows both kg and lb. Convert at the edges
     (`toKg`, `kgTo`, `formatBoth` in `src/lib/gym.ts`), never store lb.

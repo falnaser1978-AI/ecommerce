@@ -1,0 +1,175 @@
+// Generated from the Supabase schema (public tables). Regenerate after schema changes.
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export type Database = {
+  __InternalSupabase: {
+    PostgrestVersion: "17.1";
+  };
+  public: {
+    Tables: {
+      user_roles: {
+        Row: {
+          created_at: string
+          role: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          role?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          role?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      personal_records: {
+        Row: {
+          achieved_on: string;
+          best_reps: number;
+          best_weight: number;
+          created_at: string;
+          exercise: string;
+          id: string;
+          set_id: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          achieved_on: string;
+          best_reps: number;
+          best_weight: number;
+          created_at?: string;
+          exercise: string;
+          id?: string;
+          set_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          achieved_on?: string;
+          best_reps?: number;
+          best_weight?: number;
+          created_at?: string;
+          exercise?: string;
+          id?: string;
+          set_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "personal_records_set_id_fkey";
+            columns: ["set_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_sets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profiles: {
+        Row: { unit: string; updated_at: string; user_id: string };
+        Insert: { unit?: string; updated_at?: string; user_id?: string };
+        Update: { unit?: string; updated_at?: string; user_id?: string };
+        Relationships: [];
+      };
+      workout_sets: {
+        Row: {
+          created_at: string;
+          done: boolean;
+          exercise: string;
+          exercise_position: number;
+          form_video_path: string | null;
+          progress_photo_url: string | null;
+          id: string;
+          record_id: string;
+          reps: number;
+          rpe: number | null;
+          set_number: number;
+          updated_at: string;
+          user_id: string;
+          weight: number;
+          workout_date: string;
+          workout_id: string;
+          workout_name: string;
+          workout_notes: string;
+          workout_category: string | null;
+          workout_summary: string;
+        };
+        Insert: {
+          created_at?: string;
+          done?: boolean;
+          exercise: string;
+          exercise_position?: number;
+          form_video_path?: string | null;
+          progress_photo_url?: string | null;
+          id?: string;
+          record_id?: string;
+          reps: number;
+          rpe?: number | null;
+          set_number: number;
+          updated_at?: string;
+          user_id?: string;
+          weight: number;
+          workout_date?: string;
+          workout_id: string;
+          workout_name?: string;
+          workout_notes?: string;
+          workout_category?: string | null;
+          workout_summary?: string;
+        };
+        Update: {
+          created_at?: string;
+          done?: boolean;
+          exercise?: string;
+          exercise_position?: number;
+          form_video_path?: string | null;
+          progress_photo_url?: string | null;
+          id?: string;
+          record_id?: string;
+          reps?: number;
+          rpe?: number | null;
+          set_number?: number;
+          updated_at?: string;
+          user_id?: string;
+          weight?: number;
+          workout_date?: string;
+          workout_id?: string;
+          workout_name?: string;
+          workout_notes?: string;
+          workout_category?: string | null;
+          workout_summary?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workout_sets_record_id_fkey";
+            columns: ["record_id"];
+            isOneToOne: false;
+            referencedRelation: "personal_records";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
+    Views: { [_ in never]: never };
+    Functions: {
+      refresh_personal_record: {
+        Args: { p_user: string; p_exercise: string };
+        Returns: undefined;
+      };
+    };
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
+  };
+};

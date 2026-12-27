@@ -90,7 +90,7 @@ export type Database = {
           id: string
           created_at: string
           updated_at: string
-          user_id: string
+          user_id: string | null
           trainer_id: string
           service_id: string
           starts_at: string
@@ -112,7 +112,7 @@ export type Database = {
           id?: string
           created_at?: string
           updated_at?: string
-          user_id: string
+          user_id: string | null
           trainer_id: string
           service_id: string
           starts_at: string
@@ -134,7 +134,7 @@ export type Database = {
           id?: string
           created_at?: string
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
           trainer_id?: string
           service_id?: string
           starts_at?: string
