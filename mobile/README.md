@@ -62,3 +62,12 @@ apps follow.
 
 The app only adds rows, with one exception: "Delete account" (Account tab) deletes the signed-in
 member's whole account through the `delete-account` Edge Function, after asking for the password.
+
+## App Store
+
+- App ID `com.repforge.app` (iOS and Android). It can't change after the first upload.
+- Icons and splash images are drawn by `node scripts/app-icons.mjs` (repo root).
+- `eas.json` has one `production` profile. Cloud builds can't read `.env.local`, so both
+  `EXPO_PUBLIC_…` values must be set in EAS for the `production` environment (`eas env:set`).
+- Privacy and support pages live on the website (`/privacy`, `/support`); the owner name and
+  contact email are in `src/lib/legal.ts`.

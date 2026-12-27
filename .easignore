@@ -1,0 +1,33 @@
+# What Expo's cloud build may receive: only mobile/ and design/. EAS ignores .gitignore when this
+# file exists, so the rules from mobile/.gitignore are repeated below. Check the upload with:
+#   cd mobile && npx eas-cli build:inspect -p ios -e production -s archive -o <empty folder>
+/*
+!/mobile
+!/design
+
+# from mobile/.gitignore
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.pem
+.env*.local
+*.tsbuildinfo
+mobile/ios
+mobile/android
+
+# secrets, anywhere
+.env*

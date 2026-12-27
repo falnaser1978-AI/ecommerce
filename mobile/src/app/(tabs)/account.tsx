@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DeleteAccount } from "@/components/account/DeleteAccount";
+import { LegalLinks } from "@/components/account/LegalLinks";
 import { AppText, Button, Card, Message, Screen, SegmentedControl } from "@/components/ui";
 import { useSetUnit, useUnit } from "@/features/profile/hooks";
 import type { Unit } from "@/lib/units";
@@ -37,6 +38,7 @@ export default function AccountScreen() {
         onPress={() => signOut().catch((e: Error) => setError(e.message))}
       />
       <DeleteAccount />
+      <LegalLinks />
     </Screen>
   );
 }

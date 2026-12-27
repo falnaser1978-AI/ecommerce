@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { AppText, Button, Card, LogoMark, Message, Screen, TextField, Wordmark } from "@/components/ui";
+import { LegalLinks } from "@/components/account/LegalLinks";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/theme/useTheme";
 
@@ -86,6 +87,7 @@ export default function SignInScreen() {
             onPress={() => switchMode(mode === "sign-in" ? "sign-up" : "sign-in")}
           />
         </View>
+        <LegalLinks />
       </View>
     </Screen>
   );
