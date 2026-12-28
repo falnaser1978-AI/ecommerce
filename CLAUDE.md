@@ -97,3 +97,6 @@ personal records.
   workout data can't be deleted. Keep it.
 - **Password-reset test user:** `repforge-reset@example.com` (not an admin, no data), added
   22 Dec 2026; credentials in `.env.test.local`.
+- **App Store reviewer account:** `repforge-review@example.com` (not an admin, 10 sample sets in
+  Leg day and Push day), added 28 Dec 2026 for Apple's reviewers; credentials in `.env.test.local`
+  (`REVIEW_USER_…`). Keep it, and don't change its password while the app is in review.

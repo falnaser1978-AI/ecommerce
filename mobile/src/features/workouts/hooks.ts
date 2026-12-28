@@ -46,6 +46,9 @@ export type NewSetInput = {
   rpe: number | null;
 };
 
+/** Where each set being saved goes, worked out in onMutate before the set itself is in the cache. */
+const places = new WeakMap<NewSetInput, ReturnType<typeof nextSetPlace>>();
+
 /** Add a set. Shows it at once (optimistic) and rolls back if saving fails. */
 export function useAddSet() {
   const { userId } = useAuth();
@@ -55,10 +58,10 @@ export function useAddSet() {
   return useMutation({
     mutationFn: async (input: NewSetInput) => {
       if (!userId) throw new Error("Not signed in");
-      const current = (qc.getQueryData<LoggedSet[]>(key) ?? []).filter(
-        (s) => s.workout_id === input.workoutId,
-      );
-      const { exercisePosition, setNumber } = nextSetPlace(current, input.exercise);
+      // Don't count again here: the cache already holds this set, so its number would be one too high.
+      const place = places.get(input);
+      if (!place) throw new Error("Couldn't number that set. Try again.");
+      const { exercisePosition, setNumber } = place;
       return insertSet({
         id: uid(),
         user_id: userId,
@@ -78,7 +81,9 @@ export function useAddSet() {
       await qc.cancelQueries({ queryKey: key });
       const previous = qc.getQueryData<LoggedSet[]>(key);
       const current = (previous ?? []).filter((s) => s.workout_id === input.workoutId);
-      const { exercisePosition, setNumber } = nextSetPlace(current, input.exercise);
+      const place = nextSetPlace(current, input.exercise);
+      places.set(input, place);
+      const { exercisePosition, setNumber } = place;
       const optimistic: LoggedSet = {
         id: `pending-${uid()}`,
         workout_id: input.workoutId,

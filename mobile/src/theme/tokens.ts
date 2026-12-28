@@ -55,10 +55,11 @@ const tracking = (size: number, em: number) => size * em;
 
 /** Text styles, named after how the web app uses them. */
 export const typography = {
+  // Anton is tall: a line height under about 1.25 cuts the tops off its capitals on iPhone.
   /** Sign-in hero: font-display text-5xl uppercase tracking-wide */
-  hero: { fontFamily: fonts.display, fontSize: fontSize["5xl"], lineHeight: fontSize["5xl"] * 1.1, letterSpacing: tracking(fontSize["5xl"], tokens.letterSpacing.wide), textTransform: "uppercase" },
+  hero: { fontFamily: fonts.display, fontSize: fontSize["5xl"], lineHeight: fontSize["5xl"] * 1.35, letterSpacing: tracking(fontSize["5xl"], tokens.letterSpacing.wide), textTransform: "uppercase" },
   /** Page title: font-display text-3xl uppercase tracking-wide */
-  display: { fontFamily: fonts.display, fontSize: fontSize["3xl"], lineHeight: fontSize["3xl"] * 1.15, letterSpacing: tracking(fontSize["3xl"], tokens.letterSpacing.wide), textTransform: "uppercase" },
+  display: { fontFamily: fonts.display, fontSize: fontSize["3xl"], lineHeight: fontSize["3xl"] * 1.35, letterSpacing: tracking(fontSize["3xl"], tokens.letterSpacing.wide), textTransform: "uppercase" },
   /** Section heading: font-display text-xl uppercase tracking-wide */
   heading: { fontFamily: fonts.display, fontSize: fontSize.xl, lineHeight: fontSize.xl * 1.25, letterSpacing: tracking(fontSize.xl, tokens.letterSpacing.wide), textTransform: "uppercase" },
   /** Names inside cards: font-medium */
