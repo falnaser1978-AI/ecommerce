@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.repforge.app",
+      "bundleIdentifier": "com.fahadalnaser.repforge",
       "config": {
         "usesNonExemptEncryption": false
       }
@@ -21,7 +21,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.repforge.app"
+      "package": "com.fahadalnaser.repforge"
     },
     "web": {
       "favicon": "./assets/favicon.png",
