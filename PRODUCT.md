@@ -8,7 +8,9 @@ web
 
 ## Users
 
-Primary: members of one gym. They log their workouts and book paid sessions with that gym's trainers.
+Primary: anyone who does strength training and wants to log it. Sign-up is open to everyone, with no
+gym membership or invitation (owner's decision, 29 Dec 2026). On the website they can also book paid
+sessions with the gym's trainers.
 
 Secondary: the gym's admins, who manage accounts and roles, view members' workouts, follow bookings
 and payments, and refund paid sessions.
